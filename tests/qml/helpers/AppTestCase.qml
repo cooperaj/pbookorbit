@@ -169,6 +169,27 @@ UiTestCase {
         compare(inkview.openedBooks.length, 0, "no book opened in the reader")
     }
 
+    // For a book in several tracks the player doesn't have yet: checks it was given every
+    // track to add (paths ending with files, in order) and nothing to play yet, then adds
+    // them to the player's database as it would, and checks it then played the first
+    function expectAddedToPlayerThenPlayed(files) {
+        tryVerify(() => inkview.openedBooks.length + inkview.openedTasks.length > 0, 5000, "something opened")
+        compare(inkview.openedTasks.length, 1, "one app started")
+        compare(inkview.openedTasks[0].app, audiobookPlayer, "the audiobook player")
+        const tracks = inkview.openedTasks[0].args
+        compare(tracks.length, files.length, "every track, to add: " + tracks)
+        for (let i = 0; i < files.length; i++)
+            verify(tracks[i].endsWith(files[i]), tracks[i] + " is " + files[i])
+        wait(1000)
+        compare(inkview.openedTasks.length, 1, "nothing played before the player has the book")
+
+        testApp.addToPlayer(tracks)
+        tryVerify(() => inkview.openedTasks.length > 1, 5000, "played once the player has it")
+        compare(inkview.openedTasks[1].app, audiobookPlayer)
+        compare(inkview.openedTasks[1].args, ["--bookPlay", tracks[0]], "playing from the first track")
+        compare(inkview.openedBooks.length, 0, "no book opened in the reader")
+    }
+
     // Closes the app and opens it again on the same database, as when the device starts it
     // again. options as for open(), which only apply to how it starts, e.g. {offline: true}.
     function reopen(options) {

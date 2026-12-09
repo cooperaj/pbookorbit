@@ -51,6 +51,25 @@ AppTestCase {
         expectNotOnDevice("Dune")
     }
 
+    // An audiobook in several files goes with its folder
+    function test_deletingAnAudiobookInSeveralFilesRemovesItsFolder() {
+        openLibrary("libraries/multitrack.json", "libraries/multitrack-jump-buckets.json")
+        for (let i = 0; i < 3; i++)
+            fakeServer.respondFile("/api/v1/books/files/" + (61 + i) + "/download", "files/book.m4b",
+                                   "0" + (i + 1) + " Track.mp3")
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+        expectOnDevice("The Hobbit", "mp3")
+        const question = "Are you sure you want to delete The Hobbit from your device?"
+
+        deleteBook("The Hobbit", question)
+        tapText("Yes")
+
+        expectNoText(question)
+        expectNotOnDevice("The Hobbit")
+        compare(testApp.foldersIn("Audio Books"), [], "the book's folder is gone")
+    }
+
     // No, or Cancel for a book with both versions, keeps everything
     function test_changingYourMindKeepsTheBook() {
         openDownloadsLibrary({books: [onDevice(dune, "Dune.epub"),

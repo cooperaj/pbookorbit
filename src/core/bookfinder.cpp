@@ -257,7 +257,11 @@ QList<BookFinder::LocalFile> BookFinder::unrecordedFiles() const
             file.path = path;
             file.fileName = info.fileName();
             file.format = format;
-            file.nameKey = normalise(info.completeBaseName());
+            // A file in a folder of its own, such as an audiobook's track in "Audio
+            // Books/<title>/", is named for the book by its folder too
+            const QString folder = info.absolutePath() != QFileInfo(root).absoluteFilePath()
+                ? info.dir().dirName() + " " : QString();
+            file.nameKey = normalise(folder + info.completeBaseName());
             files.append(file);
         }
     }

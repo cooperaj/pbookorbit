@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "id": 6,
+      "libraryId": 1,
+      "title": "The Hobbit",
+      "authors": ["J. R. R. Tolkien"],
+      "seriesName": null,
+      "seriesIndex": null,
+      "hasCover": false,
+      "readingProgress": null,
+      "readStatus": null,
+      "addedAt": "2026-01-04T10:00:00.000Z",
+      "files": [
+        {"id": 61, "format": "mp3", "role": "primary", "sizeBytes": 100000000},
+        {"id": 62, "format": "mp3", "role": "content", "sizeBytes": 100000000},
+        {"id": 63, "format": "mp3", "role": "content", "sizeBytes": 100000000},
+        {"id": 64, "format": "jpg", "role": "cover", "sizeBytes": 50000}
+      ]
+    }
+  ],
+  "total": 1,
+  "page": 0,
+  "size": 40
+}

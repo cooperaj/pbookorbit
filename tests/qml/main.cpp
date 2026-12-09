@@ -65,6 +65,12 @@ public:
         return QDir(QString::fromUtf8(FLASHDIR "/") + folder).entryList(QDir::Files | QDir::Hidden, QDir::Name);
     }
 
+    // The folders in a folder of the device's storage, e.g. "Audio Books", by name
+    Q_INVOKABLE QStringList foldersIn(const QString &folder) const
+    {
+        return QDir(QString::fromUtf8(FLASHDIR "/") + folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    }
+
     // The files cached for a cover or photo, by name: "7" for book 7's cover, "author-7"
     // for author 7's photo
     Q_INVOKABLE QStringList coverFiles(const QString &name) const
@@ -95,6 +101,27 @@ public:
     {
         QFile file(QString::fromUtf8(FLASHDIR "/") + path);
         return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    }
+    // Adds these files to the audiobook player's database as one book, as the player does
+    // with the paths it's given. Needs the opened option, which makes the database.
+    Q_INVOKABLE void addToPlayer(const QStringList &paths)
+    {
+        QStringList sql{"INSERT INTO audiobooks DEFAULT VALUES"};
+        for (const QString &path : paths) {
+            const QFileInfo info(path);
+            const QString folder = info.path().replace("'", "''");
+            sql << QString("INSERT INTO folders(storageid, name) SELECT 1, '%1'"
+                           " WHERE NOT EXISTS (SELECT 1 FROM folders WHERE name = '%1')").arg(folder)
+                << QString("INSERT INTO files(book_id, filename, folder_id)"
+                           " SELECT (SELECT MAX(id) FROM audiobooks), '%1', (SELECT id FROM folders WHERE name = '%2')")
+                       .arg(info.fileName().replace("'", "''"), folder);
+        }
+        makeDatabase(QString::fromUtf8(CONFIGPATH "/audiobooks/audiobooks.db"), sql);
+    }
+    // Makes an empty folder, e.g. "Audio Books/Dune", as though left by deleting its files
+    Q_INVOKABLE void makeFolder(const QString &path) const
+    {
+        QDir().mkpath(QString::fromUtf8(FLASHDIR "/") + path);
     }
     void setOffline(bool offline)
     {
@@ -226,6 +253,7 @@ private:
             " folder_id INTEGER)",
             "CREATE TABLE book_state(id INTEGER PRIMARY KEY AUTOINCREMENT, book_id INTEGER,"
             " last_read_ts INTEGER)",
+            "CREATE TABLE audiobooks(id INTEGER PRIMARY KEY AUTOINCREMENT)",
         };
 
         int id = 0;

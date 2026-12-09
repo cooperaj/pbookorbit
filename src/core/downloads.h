@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
 #include <QObject>
@@ -13,16 +14,20 @@
 class Session;
 class Database;
 class QNetworkReply;
+class QTimer;
 
 // Downloads books to the device and opens them in the system reader.
 //
 // Ebooks go to /mnt/ext1/Books and audiobooks to Audio Books, under the server's file name.
-// Where a book has several formats, the primary file is used. Each download's path and list
+// Where a book has several formats, the primary file is used. An audiobook BookOrbit keeps
+// as several tracks (one file each) downloads whole, into a folder of its own under Audio
+// Books: "Audio Books/<title>/<track>". Each download's path and list
 // entry are saved in the database, so a book counts as downloaded while its file exists,
 // and downloaded books can be listed without the server.
 //
 // One download at a time. It streams to a hidden ".part" file that's renamed when complete,
-// so the system library never sees a partial book.
+// so the system library never sees a partial book. A book's tracks download one after
+// another, and the book is recorded only once all of them are there.
 class Downloads : public QObject
 {
     Q_OBJECT
@@ -56,8 +61,9 @@ public:
     Q_INVOKABLE QStringList formatsOf(const QString &kind) const;
     // Downloaded books' list entries as saved at download time, plus downloadedFormats
     Q_INVOKABLE QVariantList downloadedBooks() const;
-    // The file a download would fetch, {id, format, sizeBytes, folder} where folder is
-    // "Books" or "Audio Books". The primary file, or fileId's. Empty if none.
+    // The file a download would fetch, {id, format, sizeBytes, folder, tracks} where folder
+    // is "Books" or "Audio Books". The primary file, or fileId's. For an audiobook,
+    // sizeBytes counts all its tracks and tracks is how many there are. Empty if none.
     Q_INVOKABLE QVariantMap fileToDownload(const QVariantMap &book, int fileId = -1) const;
     // Bytes free on the device's storage, where Books and Audio Books are
     Q_INVOKABLE qint64 freeSpace() const { return m_freeSpace(); }
@@ -65,7 +71,9 @@ public:
     Q_INVOKABLE void download(const QVariantMap &book, int fileId = -1);
     Q_INVOKABLE void cancel();
     // Opens a downloaded book: ebooks in the reader, audiobooks in the audiobook app. The
-    // ebook if both are on the device, unless kind ("ebook" or "audiobook") says which.
+    // ebook if both are on the device, unless kind ("ebook" or "audiobook") says which. An
+    // audiobook in several tracks the player doesn't have yet is given to it first, and
+    // plays once it has them all (see playWhenAdded()).
     Q_INVOKABLE bool open(int bookId, const QString &kind = QString());
     // Apps that can open this format, as the system's Open with menu lists them, e.g.
     // [{app: "koreader.app", name: "KOReader"}]. Read from the firmware's and
@@ -101,9 +109,23 @@ signals:
 private:
     // Asks the system to scan for new books, so downloads show in its library
     void requestLibraryScan();
-    // Ends the download, deleting the part file unless it was kept, and sets error
+    // Fetches m_tracks[m_track], then the next, then saves the book
+    void startTrack(int generation);
+    // Records the finished book's files and announces it
+    void complete();
+    // Renames a book's tracks with their position first, if their names don't sort in track
+    // order, so the audiobook player and file lists keep them in order
+    void numberTracks();
+    // Ends the download, deleting the part file unless it was kept, and sets error. A
+    // failed or cancelled audiobook takes its tracks saved so far, and their folder, too.
     void finish(const QString &error);
     void setPercent(int percent);
+    // Starts the audiobook player on one file: --bookPlay <path>
+    bool play(const QString &path);
+    // Gives the player all of a book's tracks to add (as plain paths, one batch, so one
+    // book), then plays the first once its database lists it. See NOTES.md.
+    bool addThenPlay(const QStringList &tracks);
+    void playWhenAdded();
 
     Session *m_session;
     Database *m_database;
@@ -118,6 +140,18 @@ private:
     QString m_fileName;      // from the server's Content-Disposition
     QString m_fallbackName;  // "<title>.<format>" if it doesn't give one
     QVariantMap m_entry;     // the list entry of the book downloading, to save
+    QString m_title;         // the book's title, for file names the server doesn't give
+    QList<QVariantMap> m_tracks;   // the files to fetch: one, or an audiobook's tracks
+    int m_track = 0;         // the one fetching now
+    QString m_folder;        // where they go
+    bool m_ownFolder = false;   // m_folder was made for this book, so a failure removes it
+    QStringList m_saved;     // tracks saved so far, in order
+    qint64 m_totalBytes = 0; // of all of m_tracks
+    qint64 m_doneBytes = 0;  // of those saved
     // Bumped per download, so callbacks for a cancelled one are ignored
     int m_generation = 0;
+    // A book's first track to play once the player has added it, and since when
+    QTimer *m_playTimer = nullptr;
+    QString m_playPath;
+    QElapsedTimer m_playWaiting;
 };

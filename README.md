@@ -25,7 +25,8 @@ one of the device's built-in apps rather than a port of something else.
 - Search that updates as you type, and remembers recent searches. Results can be narrowed
   to one library, ebooks, audiobooks or downloaded books, and sorted like the library.
 - Ebooks download to `Books` and open in the reader. Audiobooks go to `Audio Books` and
-  play in the Audiobooks app. If a book has both, it's shown once.
+  play in the Audiobooks app. An audiobook in several files (one per track) downloads
+  whole, into a folder of its own. If a book has both, it's shown once.
 - It can find books you already had on the device (from KOReader's BookOrbit plugin, for
   example) and mark them as downloaded.
 - Works with night mode, and uses your BookOrbit accent colour.

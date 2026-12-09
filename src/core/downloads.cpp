@@ -6,6 +6,7 @@
 #include "core/formats.h"
 #include "core/openbook.h"
 #include "core/session.h"
+#include "core/systemlibrary.h"
 
 #include <common_utilities/einkinterface.h>
 #include <inkview.h>
@@ -14,6 +15,7 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QStorageInfo>
+#include <QTimer>
 #include <QUrl>
 
 // Download folders: ebooks to Books, audiobooks to Audio Books (where the audiobook player
@@ -57,6 +59,41 @@ static QString dispositionFileName(const QByteArray &header)
     return match.hasMatch() ? match.captured(1) : QString();
 }
 
+// Compares names as a file list sorting numbers by value does: "2 x" before "10 x".
+// QCollator's numeric mode needs ICU, which the device's Qt may lack.
+static int naturalCompare(const QString &a, const QString &b)
+{
+    int i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a.at(i).isDigit() && b.at(j).isDigit()) {
+            int ei = i, ej = j;
+            while (ei < a.size() && a.at(ei).isDigit())
+                ei++;
+            while (ej < b.size() && b.at(ej).isDigit())
+                ej++;
+            // By value: without leading zeros, longer is bigger, else digit by digit
+            QStringView x = QStringView(a).mid(i, ei - i), y = QStringView(b).mid(j, ej - j);
+            while (x.size() > 1 && x.front() == '0')
+                x = x.mid(1);
+            while (y.size() > 1 && y.front() == '0')
+                y = y.mid(1);
+            if (x.size() != y.size())
+                return x.size() < y.size() ? -1 : 1;
+            if (const int c = x.compare(y))
+                return c;
+            i = ei;
+            j = ej;
+            continue;
+        }
+        const QChar x = a.at(i).toLower(), y = b.at(j).toLower();
+        if (x != y)
+            return x < y ? -1 : 1;
+        i++;
+        j++;
+    }
+    return (a.size() - i) < (b.size() - j) ? -1 : (a.size() - i) > (b.size() - j) ? 1 : 0;
+}
+
 Downloads::Downloads(Session *session, Database *database, std::function<qint64()> freeSpace,
                      QObject *parent)
     : QObject(parent)
@@ -90,7 +127,8 @@ QVariantList Downloads::downloadedBooks() const
         QStringList paths;
         for (const QString &path : record.files) {
             if (QFileInfo::exists(path)) {
-                formats.append(QFileInfo(path).suffix().toLower());
+                // Once per format, not per audiobook track
+                bookrecords::addNew(formats, {QFileInfo(path).suffix().toLower()});
                 paths.append(path);
             }
         }
@@ -109,7 +147,7 @@ QStringList Downloads::formatsOnDevice(int bookId) const
     QStringList formats;
     for (const QString &path : m_database->bookFiles(bookId)) {
         if (QFileInfo::exists(path))
-            formats.append(QFileInfo(path).suffix().toLower());
+            bookrecords::addNew(formats, {QFileInfo(path).suffix().toLower()});   // once per track's format
     }
     return formats;
 }
@@ -149,6 +187,7 @@ bool Downloads::remove(int bookId, const QString &kind)
     // Missing files count as deleted. Notes and positions beside the book (KOReader's .sdr
     // folder) are left, as is the database entry.
     bool deleted = true;
+    QSet<QString> folders;   // where the deleted files were
     m_database->transaction([&] {
         for (const QString &path : m_database->bookFiles(bookId)) {
             if (!kind.isEmpty() && mediaKind(QFileInfo(path).suffix()) != kind)
@@ -159,9 +198,17 @@ bool Downloads::remove(int bookId, const QString &kind)
             } else {
                 diagnostics::trace(QString("book %1 deleted from %2").arg(bookId).arg(path));
                 m_database->removeBookFile(path);
+                folders.insert(QFileInfo(path).absolutePath());
             }
         }
     });
+    // An audiobook's own folder, once its tracks are gone. rmdir() leaves a folder that
+    // still has anything in it, and Audio Books itself stays.
+    const QString audiobooks = QFileInfo(QString::fromUtf8(AUDIOBOOKS_DIR)).absoluteFilePath();
+    for (const QString &folder : folders) {
+        if (folder.startsWith(audiobooks + "/"))
+            QDir().rmdir(folder);
+    }
     // So the system library drops it too
     requestLibraryScan();
     m_revision++;
@@ -188,10 +235,19 @@ QVariantMap Downloads::fileToDownload(const QVariantMap &book, int fileId) const
             break;
         }
     }
+    if (chosen.isEmpty())
+        return chosen;
 
     // Destination: "Books" or "Audio Books"
-    if (!chosen.isEmpty())
-        chosen.insert("folder", QFileInfo(folderFor(chosen.value("format").toString())).fileName());
+    const QString format = chosen.value("format").toString();
+    chosen.insert("folder", QFileInfo(folderFor(format)).fileName());
+    // An audiobook comes with all its tracks
+    if (isAudioFormat(format)) {
+        chosen.insert("sizeBytes", bookrecords::downloadSize(book, chosen));
+        chosen.insert("tracks", qMax(1, int(bookrecords::audioTracks(book, format).size())));
+    } else {
+        chosen.insert("tracks", 1);
+    }
     return chosen;
 }
 
@@ -205,8 +261,10 @@ void Downloads::download(const QVariantMap &book, int fileId)
     m_bookId = bookId;
     m_percent = 0;
     m_error.clear();
-    // finish() deletes whatever this names, so never point it at a finished book
+    // finish() deletes whatever these name, so never point them at a finished book
     m_part.setFileName(QString());
+    m_saved.clear();
+    m_ownFolder = false;
     emit changed();
     if (file.isEmpty()) {
         finish("This book has no file to download");
@@ -214,27 +272,73 @@ void Downloads::download(const QVariantMap &book, int fileId)
     }
 
     const QString format = file.value("format").toString();
-    m_fileName.clear();
-    m_fallbackName = safeFileName(book.value("title").toString()) + "." + format;
+    m_title = safeFileName(book.value("title").toString());
+    if (m_title.isEmpty())
+        m_title = QString("Book %1").arg(bookId);
     // The server's list entry, without the fields the list adds
     m_entry = book;
     for (const char *added : {"loaded", "section", "sectionLabel", "sectionStart", "statusText", "seriesText"})
         m_entry.remove(added);
-    const QString folder = folderFor(format);
+
+    // One file, or all of an audiobook's tracks in this format
+    m_tracks = bookrecords::audioTracks(book, format);
+    if (m_tracks.size() < 2)
+        m_tracks = {file};
+    m_track = 0;
+    m_totalBytes = 0;
+    m_doneBytes = 0;
+    for (const QVariantMap &track : m_tracks)
+        m_totalBytes += track.value("sizeBytes").toLongLong();
+
+    m_folder = folderFor(format);
     const QString folderName = file.value("folder").toString();
-    if (!QDir().mkpath(folder)) {
+    if (!QDir().mkpath(m_folder)) {
         finish(QString("Can't create the %1 folder").arg(folderName));
         return;
     }
-    m_part.setFileName(QString("%1/.pbookorbit-%2.part").arg(folder).arg(file.value("id").toInt()));
+    if (m_tracks.size() > 1) {
+        // A folder of its own, as the audiobook player expects of a book in several files,
+        // without mixing it into another book's folder of the same name. An empty one will
+        // do, as one left when its tracks were deleted some other way.
+        const auto taken = [](const QString &path) {
+            return QFileInfo::exists(path)
+                && !(QFileInfo(path).isDir()
+                     && QDir(path).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System));
+        };
+        QString path = QString("%1/%2").arg(m_folder, m_title);
+        for (int n = 2; taken(path); n++)
+            path = QString("%1/%2 (%3)").arg(m_folder, m_title).arg(n);
+        if (!QDir().mkpath(path)) {
+            finish(QString("Can't create a folder in %1").arg(folderName));
+            return;
+        }
+        m_folder = path;
+        m_ownFolder = true;
+    }
+    diagnostics::trace(QString("book %1 download: %2 file(s), %3 bytes, to %4")
+                         .arg(bookId).arg(m_tracks.size()).arg(m_totalBytes).arg(m_folder));
+    startTrack(m_generation);
+}
+
+void Downloads::startTrack(int generation)
+{
+    const QVariantMap file = m_tracks.at(m_track);
+    const QString format = file.value("format").toString();
+    const int fileId = file.value("id").toInt();
+    const int bookId = m_bookId;
+    m_fileName.clear();
+    m_fallbackName = m_tracks.size() > 1
+        ? QString("%1 - %2.%3").arg(m_track + 1, int(QString::number(m_tracks.size()).size()), 10, QChar('0')).arg(m_title, format)
+        : m_title + "." + format;
+    m_part.setFileName(QString("%1/.pbookorbit-%2.part").arg(m_folder).arg(fileId));
     if (!m_part.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        finish(QString("Can't write to the %1 folder: %2").arg(folderName, m_part.errorString()));
+        finish(QString("Can't write to the %1 folder: %2")
+                   .arg(QFileInfo(folderFor(format)).fileName(), m_part.errorString()));
         return;
     }
 
-    const int generation = m_generation;
-    m_session->startStream(QString("/books/files/%1/download").arg(file.value("id").toInt()),
-        [this, generation, bookId, folder](QNetworkReply *reply) {
+    m_session->startStream(QString("/books/files/%1/download").arg(fileId),
+        [this, generation, bookId](QNetworkReply *reply) {
             if (generation != m_generation) {
                 // Cancelled while signing in
                 reply->abort();
@@ -258,16 +362,19 @@ void Downloads::download(const QVariantMap &book, int fileId)
                 }
             });
             connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64 total) {
-                if (total > 0)
-                    setPercent(int(received * 100 / total));
+                // Over all the tracks if their sizes are known, else this one's
+                if (m_totalBytes > 0)
+                    setPercent(int(qMin<qint64>(100, (m_doneBytes + received) * 100 / m_totalBytes)));
+                else if (total > 0)
+                    setPercent(int((m_track * 100 + received * 100 / total) / m_tracks.size()));
             });
-            connect(reply, &QNetworkReply::finished, this, [this, reply, generation, bookId, folder]() {
+            connect(reply, &QNetworkReply::finished, this, [this, reply, generation, bookId]() {
                 reply->deleteLater();
                 if (generation != m_generation)
                     return;   // cancelled
                 const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                diagnostics::trace(QString("book %1 download -> %2, %3 bytes")
-                                     .arg(bookId)
+                diagnostics::trace(QString("book %1 download %2/%3 -> %4, %5 bytes")
+                                     .arg(bookId).arg(m_track + 1).arg(m_tracks.size())
                                      .arg(status ? QString::number(status) : reply->errorString())
                                      .arg(m_part.size()));
                 if (reply->error() != QNetworkReply::NoError) {
@@ -277,37 +384,96 @@ void Downloads::download(const QVariantMap &book, int fileId)
                     return;
                 }
                 m_part.close();
+                m_reply = nullptr;
 
-                // Keep the server's name, without overwriting a different book with the
-                // same name
+                // Keep the server's name, without overwriting a different book or track
+                // with the same name
                 const QString name = m_fileName.isEmpty() ? m_fallbackName : m_fileName;
                 const QFileInfo info(name);
-                QString path = QString("%1/%2").arg(folder, name);
+                QString path = QString("%1/%2").arg(m_folder, name);
                 for (int n = 2; QFileInfo::exists(path); n++)
-                    path = QString("%1/%2 (%3).%4").arg(folder, info.completeBaseName()).arg(n).arg(info.suffix());
+                    path = QString("%1/%2 (%3).%4").arg(m_folder, info.completeBaseName()).arg(n).arg(info.suffix());
                 if (!m_part.rename(path)) {
                     finish("Can't save the book: " + m_part.errorString());
                     return;
                 }
-                m_part.setFileName(QString());   // the book now, not the part file
-                m_database->transaction([&] {
-                    m_database->saveBook(bookId, m_entry);
-                    m_database->addBookFile(bookId, path);
-                });
-                diagnostics::trace(QString("book %1 saved as %2").arg(bookId).arg(path));
-                requestLibraryScan();
-                m_reply = nullptr;
-                m_bookId = -1;
-                m_percent = 0;
-                m_revision++;
-                emit changed();
-                emit downloaded(bookId);
+                m_part.setFileName(QString());   // a track of the book now, not the part file
+                m_saved.append(path);
+                m_doneBytes += m_tracks.at(m_track).value("sizeBytes").toLongLong();
+
+                if (++m_track < m_tracks.size()) {
+                    startTrack(generation);
+                    return;
+                }
+                complete();
             });
         },
         [this, generation](int, const QString &message) {
             if (generation == m_generation)
                 finish(message);
         });
+}
+
+void Downloads::numberTracks()
+{
+    if (m_saved.size() < 2)
+        return;
+    // In order already, as most are ("01 Chapter 1.mp3", "02 ...")?
+    bool ordered = true;
+    for (int i = 1; i < m_saved.size() && ordered; i++)
+        ordered = naturalCompare(QFileInfo(m_saved.at(i - 1)).fileName(), QFileInfo(m_saved.at(i)).fileName()) < 0;
+    if (ordered)
+        return;
+
+    // "001 - <name>". Through temporary names first, in case a new name is an old one.
+    const int digits = int(QString::number(m_saved.size()).size());
+    QStringList names;
+    for (int i = 0; i < m_saved.size(); i++) {
+        const QString path = QString("%1/.pbookorbit-track-%2").arg(m_folder).arg(i);
+        names.append(QFileInfo(m_saved.at(i)).fileName());
+        if (!QFile::rename(m_saved.at(i), path)) {
+            diagnostics::log("can't number the tracks of " + m_folder);
+            names.removeLast();
+            // Put back those already moved; the server's names still play
+            for (int j = 0; j < i; j++) {
+                const QString back = QString("%1/%2").arg(m_folder, names.at(j));
+                if (QFile::rename(m_saved.at(j), back))
+                    m_saved[j] = back;
+            }
+            return;
+        }
+        m_saved[i] = path;
+    }
+    for (int i = 0; i < m_saved.size(); i++) {
+        const QString path = QString("%1/%2 - %3").arg(m_folder).arg(i + 1, digits, 10, QChar('0')).arg(names.at(i));
+        if (QFile::rename(m_saved.at(i), path))
+            m_saved[i] = path;
+    }
+}
+
+void Downloads::complete()
+{
+    numberTracks();
+    const int bookId = m_bookId;
+    m_database->transaction([&] {
+        m_database->saveBook(bookId, m_entry);
+        for (const QString &path : m_saved)
+            m_database->addBookFile(bookId, path);
+    });
+    diagnostics::trace(QString("book %1 saved as %2%3")
+                         .arg(bookId)
+                         .arg(m_saved.isEmpty() ? QString() : m_saved.first())
+                         .arg(m_saved.size() > 1 ? QString(" and %1 more").arg(m_saved.size() - 1) : QString()));
+    m_saved.clear();         // the book now, which finish() mustn't delete
+    m_ownFolder = false;
+    m_tracks.clear();
+    requestLibraryScan();
+    m_reply = nullptr;
+    m_bookId = -1;
+    m_percent = 0;
+    m_revision++;
+    emit changed();
+    emit downloaded(bookId);
 }
 
 void Downloads::requestLibraryScan()
@@ -338,6 +504,14 @@ void Downloads::finish(const QString &error)
     if (!m_part.fileName().isEmpty() && m_part.exists())
         m_part.remove();
     m_part.setFileName(QString());
+    // An audiobook's tracks saved before it failed: half a book isn't one
+    for (const QString &path : m_saved)
+        QFile::remove(path);
+    m_saved.clear();
+    if (m_ownFolder)
+        QDir().rmdir(m_folder);   // only if empty, so nothing else goes with it
+    m_ownFolder = false;
+    m_tracks.clear();
     m_reply = nullptr;
     m_bookId = -1;
     m_percent = 0;
@@ -424,28 +598,96 @@ bool Downloads::openWith(int bookId, const QString &format, const QString &app)
     return true;
 }
 
+bool Downloads::play(const QString &path)
+{
+    // OpenBook() uses extensions.cfg, which lists no audiobook formats (only mp3, for the
+    // music player), so it fails with "Unknown book type". The audiobook app takes
+    // --bookPlay <path> (see its parseArguments()). OpenTask starts it, or passes the
+    // arguments to a running instance and brings it forward.
+    const QByteArray file = path.toUtf8();
+    const char *args[] = {"--bookPlay", file.constData()};
+    const int rc = OpenTask(AUDIOBOOKS_APP, 2, args, TASK_MAKEACTIVE);
+    (rc < 0 ? diagnostics::log : diagnostics::trace)(QString("OpenTask %1 --bookPlay %2 -> %3").arg(AUDIOBOOKS_APP, path).arg(rc));
+    return rc >= 0;
+}
+
+// How often to look whether the player has added a book, and how long for. Where its
+// database can't be read, it plays after PLAY_UNKNOWN_MS.
+static const int PLAY_POLL_MS = 500;
+static const int PLAY_GIVE_UP_MS = 30000;
+static const int PLAY_UNKNOWN_MS = 5000;
+
+bool Downloads::addThenPlay(const QStringList &tracks)
+{
+    // --bookPlay on one MP3 track makes a book of that track alone: the player's search
+    // of its folder for the book's other tracks never matches them (firmware 6.10), and
+    // they become a second book when it next looks through Audio Books. Paths given
+    // without --bookPlay it adds together, grouped as its own scan groups them (by folder,
+    // album, artist and year), so it plays the whole book once that's done.
+    QList<QByteArray> files;
+    for (const QString &track : tracks)
+        files.append(track.toUtf8());
+    std::vector<const char *> args;
+    for (const QByteArray &file : files)
+        args.push_back(file.constData());
+    const int rc = OpenTask(AUDIOBOOKS_APP, int(args.size()), args.data(), TASK_MAKEACTIVE);
+    (rc < 0 ? diagnostics::log : diagnostics::trace)(
+        QString("OpenTask %1 with %2 tracks to add -> %3").arg(AUDIOBOOKS_APP).arg(tracks.size()).arg(rc));
+    if (rc < 0)
+        return false;
+
+    if (!m_playTimer) {
+        m_playTimer = new QTimer(this);
+        m_playTimer->setInterval(PLAY_POLL_MS);
+        connect(m_playTimer, &QTimer::timeout, this, &Downloads::playWhenAdded);
+    }
+    m_playPath = tracks.first();
+    m_playWaiting.start();
+    m_playTimer->start();
+    return true;
+}
+
+void Downloads::playWhenAdded()
+{
+    const std::optional<bool> added = systemlibrary::inAudiobookPlayer(m_playPath);
+    const qint64 waited = m_playWaiting.elapsed();
+    if (added == true || (!added && waited >= PLAY_UNKNOWN_MS)) {
+        m_playTimer->stop();
+        diagnostics::trace(QString("audiobook player %1 after %2 ms")
+                             .arg(added ? "has the book" : "may have the book").arg(waited));
+        play(m_playPath);
+    } else if (waited >= PLAY_GIVE_UP_MS) {
+        // It shows its library, where the book will be once it's added
+        m_playTimer->stop();
+        diagnostics::log(QString("audiobook player hasn't added %1 after %2 ms").arg(m_playPath).arg(waited));
+    }
+}
+
 bool Downloads::open(int bookId, const QString &kind)
 {
-    // The ebook, if both are present
+    // The ebook, if both are present, and an audiobook's first track (its files are
+    // recorded in track order)
     QString path;
     for (const QString &candidate : m_database->bookFiles(bookId)) {
         if (!kind.isEmpty() && mediaKind(QFileInfo(candidate).suffix()) != kind)
             continue;
-        if (QFileInfo::exists(candidate) && (path.isEmpty() || isAudioFormat(QFileInfo(path).suffix())))
+        if (!QFileInfo::exists(candidate))
+            continue;
+        if (path.isEmpty() || (isAudioFormat(QFileInfo(path).suffix()) && !isAudioFormat(QFileInfo(candidate).suffix())))
             path = candidate;
     }
     if (path.isEmpty())
         return false;
     if (isAudioFormat(QFileInfo(path).suffix())) {
-        // OpenBook() uses extensions.cfg, which lists no audiobook formats (only mp3, for
-        // the music player), so it fails with "Unknown book type". The audiobook app takes
-        // --bookPlay <path> (see its parseArguments()). OpenTask starts it, or passes the
-        // arguments to a running instance and brings it forward.
-        const QByteArray file = path.toUtf8();
-        const char *args[] = {"--bookPlay", file.constData()};
-        const int rc = OpenTask(AUDIOBOOKS_APP, 2, args, TASK_MAKEACTIVE);
-        (rc < 0 ? diagnostics::log : diagnostics::trace)(QString("OpenTask %1 --bookPlay %2 -> %3").arg(AUDIOBOOKS_APP, path).arg(rc));
-        return rc >= 0;
+        // All of its tracks, in track order, if it has several
+        QStringList tracks;
+        for (const QString &candidate : m_database->bookFiles(bookId)) {
+            if (QFileInfo::exists(candidate) && isAudioFormat(QFileInfo(candidate).suffix()))
+                tracks.append(candidate);
+        }
+        if (tracks.size() > 1 && systemlibrary::inAudiobookPlayer(path) != true)
+            return addThenPlay(tracks);
+        return play(path);
     }
     // Adds it to the system's recent books, and returns here when the reader closes
     const int rc = openBook(path.toUtf8(), "", OB_ADDTOLAST | OB_WITHRETURN);

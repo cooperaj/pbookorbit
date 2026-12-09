@@ -94,6 +94,33 @@ QList<QVariantMap> bookFiles(const QVariantMap &book)
     return files;
 }
 
+QList<QVariantMap> audioTracks(const QVariantMap &book, const QString &format)
+{
+    QList<QVariantMap> tracks;
+    if (!isAudioFormat(format))
+        return tracks;
+    // Not bookFiles(), which puts the primary file first, out of track order
+    for (const QVariant &value : book.value("files").toList()) {
+        const QVariantMap file = value.toMap();
+        const QString role = file.value("role").toString();
+        if ((role == "primary" || role == "content")
+                && file.value("format").toString().compare(format, Qt::CaseInsensitive) == 0)
+            tracks.append(file);
+    }
+    return tracks;
+}
+
+qint64 downloadSize(const QVariantMap &book, const QVariantMap &file)
+{
+    const QString format = file.value("format").toString();
+    if (!isAudioFormat(format))
+        return file.value("sizeBytes").toLongLong();
+    qint64 size = 0;
+    for (const QVariantMap &track : audioTracks(book, format))
+        size += track.value("sizeBytes").toLongLong();
+    return size;
+}
+
 // From the record's first file of each kind
 QVariantList ownVariants(const QVariantMap &book)
 {
@@ -109,7 +136,7 @@ QVariantList ownVariants(const QVariantMap &book)
             {"bookId", book.value("id")},
             {"fileId", file.value("id")},
             {"format", format.toLower()},
-            {"sizeBytes", file.value("sizeBytes")},
+            {"sizeBytes", isAudioFormat(format) ? QVariant(downloadSize(book, file)) : file.value("sizeBytes")},
             {"kind", kind},
             {"book", book},
         });
@@ -136,7 +163,7 @@ QVariantList formatFiles(const QVariantMap &book)
         formats.append(format);
         files.append(QVariantMap{
             {"format", format},
-            {"sizeBytes", file.value("sizeBytes", 0)},
+            {"sizeBytes", isAudioFormat(format) ? QVariant(downloadSize(book, file)) : file.value("sizeBytes", 0)},
             {"kind", mediaKind(format)},
         });
     }

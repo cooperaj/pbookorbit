@@ -102,6 +102,21 @@ command line (`DataManager::parseArguments`, a `QCommandLineParser`) takes:
   books from the PocketBook cloud.
 - plain paths: added to its library.
 
+**A book in several MP3 tracks** (Era, B288, 9 December 2026): `--bookPlay` on its
+first track made two books in the player's database (`audiobooks.db`): one of that track
+alone, added first, and one of the other 13 a second later. All 14 had the same album,
+artist and year. The SDK's `libcommon_utilities.so` (the emulator's, x86, with symbols)
+shows why: `AudioBooksManager::addAudioBookByPath()` files an MP3 under the key
+`<folder>\t<album>\t<artist>\t<year>` (as far as the fields can be told) and then calls
+`scanDirectoryForOtherChapters()` to add the folder's other tracks with the same key. That
+builds its key without the folder, so it never matches and the track stays alone. The
+other tracks are added later, together, when the player goes through Audio Books, and
+`createMp3AudioBooks()` makes one book of each key. So the app gives the player all of a
+book's tracks as plain paths first, which it adds together, and sends `--bookPlay` once its
+database lists the first track (`Downloads::addThenPlay()`); a track already in a book
+plays that book. Confirmed on the same Era (9 December 2026): downloaded again this way,
+the 14 tracks became one book and played from the first.
+
 `OpenTask(path, argc, argv, TASK_MAKEACTIVE)` starts it with `path` put in front of
 `argv`, or, if it is already running, sends the arguments to it and brings it to the
 front. Both work on the Era Color (25 October 2026): `OpenTask` returns 0 when it started

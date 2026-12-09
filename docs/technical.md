@@ -398,6 +398,21 @@ download the app asks the system to rescan, so the book appears in the system li
 Ebooks open in the system reader, and audiobooks in the Audiobooks app
 (`/ebrmain/bin/audio_books.app`).
 
+BookOrbit keeps an audiobook either as one file (an `.m4b`, say) or as several, one per
+track: book files with the role `content` (the first one `primary`), listed in track
+order. A book in several files downloads whole: every file in the chosen audio format,
+one after another, into a folder of its own, `Audio Books/<title>/`, under the server's
+names. If those names don't sort in track order (numbers by value), each gets its position
+in front (`1 - <name>`, zero-padded to as many digits as the track count has). The download dialog's size is that of all the tracks, and the book
+is recorded, and the library scan asked for, only once all of them are saved. A failure or
+Cancel removes the tracks saved so far and the folder; an empty folder of the book's name
+is used again. To open such a book the player is first given all its tracks to add, as
+one book; it then plays from the first once its database (`audiobooks.db`) lists it, or
+after 5 seconds where that can't be read. Given only the first track, the player would
+make a book of it alone (see NOTES.md). Deleting the book removes the folder once it's
+empty. Find books on this device reads a
+track's folder name as part of its name, so tracks match their book by title.
+
 ![A download from the dialog to the file, and what follows it](images/download.svg)
 
 ### Find books on this device

@@ -58,7 +58,7 @@ using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Query = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
 // Adds the wanted files' times from one database's query (path, Unix seconds) to times,
-// keeping the latest of each. False if it couldn't be read, or only in part.
+// keeping the latest of each (or another number per path, as the query gives it). False if it couldn't be read, or only in part.
 static bool readTimes(const char *file, const char *sql, const QSet<QString> &wanted,
                       QHash<QString, qint64> &times)
 {
@@ -98,6 +98,22 @@ static bool readTimes(const char *file, const char *sql, const QSet<QString> &wa
     for (auto it = found.cbegin(); it != found.cend(); ++it)
         times.insert(it.key(), qMax(times.value(it.key()), it.value()));
     return true;
+}
+
+// Each audiobook file the player has, in whichever book
+static const char *PLAYER_FILES_SQL =
+    "SELECT folders.name || '/' || files.filename, files.book_id"
+    " FROM files"
+    " JOIN folders ON folders.id = files.folder_id";
+
+std::optional<bool> inAudiobookPlayer(const QString &path)
+{
+    if (!supported())
+        return std::nullopt;
+    QHash<QString, qint64> found;
+    if (!readTimes(AUDIOBOOKS_DB, PLAYER_FILES_SQL, {path}, found))
+        return std::nullopt;
+    return found.contains(path);
 }
 
 std::optional<QHash<QString, qint64>> lastOpened(const QStringList &paths)

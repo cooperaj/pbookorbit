@@ -96,6 +96,28 @@ private slots:
         QCOMPARE(variants.last().toMap().value("fileId").toInt(), 3);
     }
 
+    // An audiobook in several files is all its tracks in the server's order, its size theirs
+    void anAudiobooksTracksAreAllItsFiles()
+    {
+        const QVariantMap book = record(8, "T", "A", {
+            file(3, "mp3", "content"), file(1, "mp3", "primary"), file(2, "mp3", "content"),
+            file(4, "jpg", "cover"), file(5, "epub", "content"),
+        });
+
+        QList<int> ids;
+        for (const QVariantMap &track : audioTracks(book, "MP3"))
+            ids.append(track.value("id").toInt());
+        QCOMPARE(ids, (QList<int>{3, 1, 2}));
+        QVERIFY(audioTracks(book, "epub").isEmpty());
+
+        // The primary file is a track, so the audiobook comes first
+        const QVariantList variants = ownVariants(book);
+        QCOMPARE(kinds(variants), (QStringList{"audiobook", "ebook"}));
+        QCOMPARE(variants.first().toMap().value("sizeBytes").toLongLong(), qint64(6000));
+        QCOMPARE(variants.last().toMap().value("sizeBytes").toLongLong(), qint64(5000));
+        QCOMPARE(formatFiles(book).first().toMap().value("sizeBytes").toLongLong(), qint64(6000));
+    }
+
     // An audiobook record merged with its ebook reads like the ebook, and hides when asked
     void audiobookMergedWithItsEbook_data()
     {

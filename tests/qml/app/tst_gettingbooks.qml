@@ -54,6 +54,137 @@ AppTestCase {
         expectOnDevice("The Martian", "m4b")
     }
 
+    // The Hobbit: an MP3 audiobook in three tracks of 100 MB each
+    readonly property string hobbitOffer: "Download MP3, 286.1 MB to the Audio Books folder and open it?\n\n8.0 GB free"
+
+    // On firmware whose audiobook player's database the app can read (empty to begin with)
+    readonly property var playerFirmware: ({firmware: "U700k3.6.10.2359"})
+
+    function openHobbit(options) {
+        openLibrary("libraries/multitrack.json", "libraries/multitrack-jump-buckets.json",
+                    options || Object.assign({opened: {}}, playerFirmware))
+    }
+
+    function serveHobbit(names) {
+        for (let i = 0; i < names.length; i++)
+            fakeServer.respondFile("/api/v1/books/files/" + (61 + i) + "/download", "files/book.m4b", names[i])
+    }
+
+    // All its tracks, into a folder of its own, given to the player together so it makes
+    // one book of them, then playing from the first
+    function test_anAudiobookInSeveralFilesDownloadsWhole() {
+        openHobbit()
+        serveHobbit(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"])
+
+        mouseClick(bookRow("The Hobbit"))
+        expectText(hobbitOffer)
+        tapText("Download")
+
+        expectNoText(hobbitOffer)
+        expectAddedToPlayerThenPlayed(["/Audio Books/The Hobbit/01 An Unexpected Party.mp3",
+                                       "/Audio Books/The Hobbit/02 Roast Mutton.mp3",
+                                       "/Audio Books/The Hobbit/10 Not at Home.mp3"])
+        compare(testApp.foldersIn("Audio Books"), ["The Hobbit"])
+        compare(testApp.filesIn("Audio Books"), [], "no tracks loose in Audio Books")
+        compare(testApp.filesIn("Audio Books/The Hobbit"),
+                ["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"],
+                "every track, under the server's names, the cover left out")
+        compare(inkview.libraryScans, 1, "one library scan for the whole book")
+        expectOnDevice("The Hobbit", "mp3")
+
+        reopen(playerFirmware)
+        expectOnDevice("The Hobbit", "mp3")
+    }
+
+    // Once the player has the book, it plays straight away
+    function test_anAudiobookThePlayerHasPlaysAtOnce() {
+        openHobbit()
+        serveHobbit(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"])
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+        expectAddedToPlayerThenPlayed(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"])
+
+        reopen(playerFirmware)
+        mouseClick(bookRow("The Hobbit"))
+
+        expectOpenedInPlayer("/Audio Books/The Hobbit/01 An Unexpected Party.mp3")
+    }
+
+    // Where the app can't read the player's database, it gives the player a moment to add
+    // the tracks before playing
+    function test_withoutThePlayersDatabaseAnAudiobookPlaysAfterAMoment() {
+        openHobbit({})
+        serveHobbit(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"])
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+
+        tryVerify(() => inkview.openedTasks.length > 0, 5000, "the player started")
+        compare(inkview.openedTasks[0].args.length, 3, "with every track to add")
+        compare(inkview.openedTasks.length, 1, "not playing yet")
+        tryVerify(() => inkview.openedTasks.length > 1, 8000, "played after a moment")
+        verify(inkview.openedTasks[1].args[1].endsWith("/Audio Books/The Hobbit/01 An Unexpected Party.mp3"))
+        compare(inkview.openedTasks[1].args[0], "--bookPlay")
+    }
+
+    // An empty folder of the book's name, its tracks deleted elsewhere, is used again
+    function test_anEmptyFolderOfTheBooksNameIsUsedAgain() {
+        openHobbit()
+        testApp.makeFolder("Audio Books/The Hobbit")
+        serveHobbit(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3", "10 Not at Home.mp3"])
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+
+        expectAddedToPlayerThenPlayed(["/Audio Books/The Hobbit/01 An Unexpected Party.mp3",
+                                       "/Audio Books/The Hobbit/02 Roast Mutton.mp3",
+                                       "/Audio Books/The Hobbit/10 Not at Home.mp3"])
+        compare(testApp.foldersIn("Audio Books"), ["The Hobbit"], "no The Hobbit (2)")
+    }
+
+    // Names that wouldn't sort in track order get its position in front
+    function test_tracksAreNumberedIfTheirNamesArentInOrder() {
+        openHobbit()
+        serveHobbit(["Prologue.mp3", "Chapter 1.mp3", "Chapter 2.mp3"])
+
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+
+        expectAddedToPlayerThenPlayed(["1 - Prologue.mp3", "2 - Chapter 1.mp3", "3 - Chapter 2.mp3"])
+        compare(testApp.filesIn("Audio Books/The Hobbit"),
+                ["1 - Prologue.mp3", "2 - Chapter 1.mp3", "3 - Chapter 2.mp3"])
+    }
+
+    // A book in disc folders (Disc 1/01 - Track.mp3, Disc 2/01 - Track.mp3) comes as files
+    // of the same name, in disc order: they keep it, numbered
+    function test_aMultiDiscAudiobooksTracksStayInDiscOrder() {
+        openHobbit()
+        serveHobbit(["01 - Track.mp3", "02 - Track.mp3", "01 - Track.mp3"])
+
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+
+        expectAddedToPlayerThenPlayed(["1 - 01 - Track.mp3", "2 - 02 - Track.mp3", "3 - 01 - Track (2).mp3"])
+        compare(testApp.filesIn("Audio Books/The Hobbit"),
+                ["1 - 01 - Track.mp3", "2 - 02 - Track.mp3", "3 - 01 - Track (2).mp3"])
+        expectOnDevice("The Hobbit", "mp3")
+    }
+
+    // A track that fails takes the ones before it with it
+    function test_anAudiobookThatFailsPartWayLeavesNothingBehind() {
+        openHobbit()
+        serveHobbit(["01 An Unexpected Party.mp3", "02 Roast Mutton.mp3"])
+        fakeServer.respond("GET", "/api/v1/books/files/63/download", 500, "server-error.json")
+
+        mouseClick(bookRow("The Hobbit"))
+        tapText("Download")
+
+        expectText("The server couldn't send the book (HTTP 500)")
+        compare(testApp.foldersIn("Audio Books"), [], "no folder left")
+        compare(testApp.filesIn("Audio Books"), [])
+        expectNotOnDevice("The Hobbit")
+        compare(inkview.openedTasks.length, 0, "nothing opened")
+        compare(inkview.libraryScans, 0, "no library scan")
+    }
+
     function test_aBookWithBothVersionsDownloadsTheOneChosen() {
         openDownloadsLibrary()
         fakeServer.respondFile("/api/v1/books/files/52/download", "files/book.m4b", "Project Hail Mary.m4b")

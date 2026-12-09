@@ -37,13 +37,20 @@ QJsonObject companionsFilter(const QVariantList &books);
 // "content" (the same book in another format). Cover, metadata and supplement files are
 // skipped.
 QList<QVariantMap> bookFiles(const QVariantMap &book);
+// An audiobook's tracks: the record's book files in this audio format, in the server's
+// order (BookOrbit lists them by track). One file for a single-file audiobook, none for an
+// ebook format.
+QList<QVariantMap> audioTracks(const QVariantMap &book, const QString &format);
+// The bytes of a book file, or of all its tracks for an audiobook
+qint64 downloadSize(const QVariantMap &book, const QVariantMap &file);
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
-// download from
+// download from and an audiobook's sizeBytes counts all its tracks
 QVariantList ownVariants(const QVariantMap &book);
 // Every book format a record has, primary first: "epub", "azw3", ...
 QStringList ownFormats(const QVariantMap &book);
-// A record's book files, one per format, primary first: [{format, sizeBytes, kind}]
+// A record's book files, one per format, primary first: [{format, sizeBytes, kind}], an
+// audiobook's sizeBytes counting all its tracks
 QVariantList formatFiles(const QVariantMap &book);
 
 // Merges other records of the same book into a row's variants and formats. With hideAudio,

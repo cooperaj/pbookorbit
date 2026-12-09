@@ -26,4 +26,8 @@ bool supported();
 // known, are left out. Nothing if neither database can be read.
 std::optional<QHash<QString, qint64>> lastOpened(const QStringList &paths);
 
+// Whether the audiobook player has this file (e.g. /mnt/ext1/Audio Books/Dune/01.mp3) in
+// one of its books. Nothing if its database can't be read.
+std::optional<bool> inAudiobookPlayer(const QString &path);
+
 }
