@@ -43,6 +43,10 @@ QList<QVariantMap> bookFiles(const QVariantMap &book);
 QList<QVariantMap> audioTracks(const QVariantMap &book, const QString &format);
 // The bytes of a book file, or of all its tracks for an audiobook
 qint64 downloadSize(const QVariantMap &book, const QVariantMap &file);
+// A list entry for a book from its details (GET /books/:id), such as another edition the
+// lists haven't shown: authors as names, the files the lists give, and whether it has a
+// cover
+QVariantMap entryFromDetails(const QVariantMap &details);
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
 // download from and an audiobook's sizeBytes counts all its tracks
