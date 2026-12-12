@@ -18,6 +18,10 @@ import "format.js" as Format
 // page, for the chosen version: Download, Open with, Delete, and
 // Open book where there's no Open with (audiobooks).
 //
+// Other editions BookOrbit links to this book (another library's, an audiobook with
+// another narrator) are listed under the details' cells, each tappable to show its own
+// page.
+//
 // The system's page also has a favourite heart, and Add to Collection in its menu.
 InfoPage {
     id: page
@@ -58,6 +62,13 @@ InfoPage {
         loadDetails()
     }
 
+    // Another edition, shown once its details arrive
+    property int openingEdition: -1
+    function openEdition(bookId) {
+        openingEdition = bookId
+        bookOrbit.details.loadBook(bookId)
+    }
+
     // The described record's details, unless already loaded
     function loadDetails() {
         if (record.id !== undefined && detailsById[record.id] === undefined)
@@ -67,6 +78,13 @@ InfoPage {
     Connections {
         target: bookOrbit.details
         function onBookDetails(bookId, newDetails) {
+            // Offline, or gone from the server, it stays on this page
+            if (bookId === page.openingEdition) {
+                page.openingEdition = -1
+                if (newDetails.id === bookId)
+                    page.show(bookOrbit.bookRow(newDetails))
+                return
+            }
             if (page.records.every(r => r.id !== bookId))
                 return
             const loaded = Object.assign({}, page.detailsById)
@@ -108,6 +126,8 @@ InfoPage {
         }
         return files
     }
+    // Other editions, from the described record's details (see Books.editions())
+    readonly property var editions: Books.editions(details.linkedBooks, records.map(r => r.id))
     // Files on the device, shown as the system shows them: "Internal
     // memory/Books/Dune.epub"
     readonly property var devicePaths: {
@@ -261,6 +281,28 @@ InfoPage {
     // sections
     Item { width: 1; height: Units.dp(16) }
 
+    // Each other edition: its label over its formats, opening its page
+    StyledText {
+        objectName: "editionsHeading"
+        visible: page.editions.length > 0
+        text: "Other editions"
+        size: Units.body
+        font.bold: true
+        font.capitalization: Font.AllUppercase
+        bottomPadding: Units.dp(12)
+    }
+    Repeater {
+        model: page.editions
+        InfoField {
+            required property var modelData
+            objectName: "edition " + modelData.label
+            width: parent.width
+            label: modelData.label
+            value: Format.formats(modelData.formats) || " "
+            tappable: true
+            onClicked: page.openEdition(modelData.bookId)
+        }
+    }
     InfoField {
         objectName: "publisherField"
         width: parent.width

@@ -1,0 +1,82 @@
+{
+  "id": 1,
+  "libraryId": 1,
+  "title": "Dune",
+  "authors": [
+    "Frank Herbert"
+  ],
+  "seriesName": "Dune",
+  "seriesIndex": 1,
+  "hasCover": false,
+  "addedAt": "2026-01-03T10:00:00.000Z",
+  "publishedDate": "1965-08-01",
+  "pageCount": 412,
+  "language": "en",
+  "publisher": "Chilton Books",
+  "genres": [
+    "Science Fiction",
+    "Classics"
+  ],
+  "description": "<p>Set on the desert planet Arrakis.</p>",
+  "files": [
+    {
+      "id": 11,
+      "format": "epub",
+      "role": "primary",
+      "sizeBytes": 1950000,
+      "filename": "Dune - Frank Herbert.epub"
+    }
+  ],
+  "linkedBooks": [
+    {
+      "bookId": 40,
+      "libraryId": 2,
+      "libraryName": "Audiobooks",
+      "title": "Dune",
+      "formats": [
+        "m4b"
+      ],
+      "mediaKind": "audio",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Macmillan Audio",
+      "publishedYear": 2006,
+      "narrators": [
+        "Scott Brick",
+        "Simon Vance"
+      ]
+    },
+    {
+      "bookId": 41,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "epub"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": true,
+      "editionName": "50th Anniversary",
+      "publisher": "Ace",
+      "publishedYear": 2015
+    },
+    {
+      "bookId": 42,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "pdf"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Ace",
+      "publishedYear": 1990
+    }
+  ],
+  "linkGroupId": 7
+}

@@ -65,6 +65,13 @@ public:
         return bookrecords::formatFiles(book);
     }
 
+    // A book's row as the lists show it, from its details (GET /books/:id), for a book
+    // opened from another's page, such as another edition
+    Q_INVOKABLE QVariantMap bookRow(const QVariantMap &details) const
+    {
+        return bookrecords::row(bookrecords::entryFromDetails(details), QString());
+    }
+
 private:
     QList<PagedBookList *> bookLists() { return {&m_library, &m_search, &m_booksOf}; }
     QList<GroupList *> groupLists() { return {&m_collections, &m_series, &m_authors, &m_authorSeries}; }

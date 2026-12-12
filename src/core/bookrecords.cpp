@@ -226,6 +226,31 @@ static QString seriesText(const QVariantMap &book)
     return text;
 }
 
+QVariantMap entryFromDetails(const QVariantMap &details)
+{
+    QStringList authors;
+    for (const QVariant &author : details.value("authors").toList())   // {id, name, sortName}
+        authors.append(author.typeId() == QMetaType::QVariantMap ? author.toMap().value("name").toString()
+                                                                 : author.toString());
+    QVariantList files;
+    for (const QVariant &value : details.value("files").toList()) {
+        const QVariantMap file = value.toMap();
+        files.append(QVariantMap{{"id", file.value("id")}, {"format", file.value("format")},
+                                 {"role", file.value("role")}, {"sizeBytes", file.value("sizeBytes")}});
+    }
+    QVariantMap entry;
+    for (const char *field : {"id", "libraryId", "title", "seriesName", "seriesIndex", "seriesMemberships",
+                              "coverVersion", "readStatus", "addedAt"})
+        entry.insert(field, details.value(field));
+    entry.insert("authors", authors);
+    entry.insert("files", files);
+    // Details say where its cover came from, not whether it has one
+    entry.insert("hasCover", !details.value("coverSource").isNull()
+                                 || !details.value("coverMedia").toList().isEmpty());
+    entry.insert("readingProgress", QVariant());
+    return entry;
+}
+
 QVariantMap row(const QVariantMap &book, const QString &dayField)
 {
     QVariantMap row = book;

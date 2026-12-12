@@ -1,0 +1,62 @@
+{
+  "id": 40,
+  "libraryId": 2,
+  "libraryName": "Audiobooks",
+  "title": "Dune",
+  "authors": [
+    {
+      "id": 3,
+      "name": "Frank Herbert",
+      "sortName": "Herbert, Frank"
+    }
+  ],
+  "seriesName": "Dune",
+  "seriesIndex": 1,
+  "coverSource": null,
+  "coverMedia": [],
+  "coverVersion": "",
+  "readStatus": null,
+  "addedAt": "2026-02-01T10:00:00.000Z",
+  "publishedYear": 2006,
+  "publisher": "Macmillan Audio",
+  "language": "en",
+  "audioMetadata": {
+    "narrators": [
+      {
+        "name": "Scott Brick"
+      }
+    ],
+    "durationSeconds": 75600,
+    "abridged": false,
+    "chapters": null
+  },
+  "files": [
+    {
+      "id": 401,
+      "format": "m4b",
+      "role": "primary",
+      "sizeBytes": 500000000,
+      "filename": "Dune.m4b",
+      "absolutePath": "/books/Dune.m4b",
+      "createdAt": "2026-02-01T10:00:00.000Z",
+      "durationSeconds": 75600
+    }
+  ],
+  "linkGroupId": 7,
+  "linkedBooks": [
+    {
+      "bookId": 1,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "epub"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": false,
+      "publisher": "Chilton Books",
+      "publishedYear": 1965
+    }
+  ]
+}

@@ -818,6 +818,12 @@ On a 401 the client refreshes and retries the request once.
     way to section the Recently read sort.
 - `GET /books/:id` returns a single book in full, including each file's `filename` and
   `fileHash`.
+  Servers with linked editions (since November 2026) add `linkedBooks`: the other books
+  linked to it that the user can see, each `{bookId, libraryId, libraryName, title,
+  formats, mediaKind, isLead, editionName, publisher, publishedYear, narrators, progress,
+  lastReadAt}`. The book's page lists them (`Books.editions()`), named and ordered as the
+  web client's `editionLabels()` and `sortEditions()` do, and opens one from its details
+  (`bookOrbit.bookRow()`).
 - `GET /books/:id/thumbnail` returns the cover.
 - `GET /books/files/:fileId/download` downloads a file.
 

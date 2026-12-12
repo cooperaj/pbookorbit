@@ -89,3 +89,60 @@ function openWithTarget(book, downloads, kind) {
     }
     return null
 }
+
+// Other editions of a book (its details' linkedBooks, as BookOrbit links them), without the
+// records shown already (ownIds), in BookOrbit's order: the main edition, then those read,
+// most recent first, then ebooks before audiobooks, newest first. Each is {bookId, label,
+// formats}, labelled as BookOrbit does: its edition name, else an audiobook's narrator,
+// else publisher and year, else its library, with the library added where two would read
+// the same.
+function editions(linkedBooks, ownIds) {
+    const audioFormats = ["m4b", "mp3", "m4a", "opus", "ogg", "flac"]   // as formats.h
+    const audioOnly = e => (e.formats || []).length > 0 && e.formats.every(f => audioFormats.indexOf(f) >= 0)
+    const others = (linkedBooks || []).filter(e => ownIds.indexOf(e.bookId) < 0)
+
+    const base = e => {
+        const name = (e.editionName || "").trim()
+        if (name)
+            return name
+        const narrator = (e.narrators || []).map(n => n.trim()).find(n => n)
+        if (narrator && audioOnly(e))
+            return narrator
+        const publisher = (e.publisher || "").trim()
+        const year = e.publishedYear ?? null
+        if (publisher && year !== null)
+            return publisher + " · " + year
+        if (publisher)
+            return publisher
+        if (year !== null)
+            return String(year)
+        return e.libraryName || ""
+    }
+    const counts = {}
+    for (const e of others) {
+        const key = base(e).toLowerCase()
+        counts[key] = (counts[key] || 0) + 1
+    }
+
+    const readRank = e => e.lastReadAt ? 0 : e.progress && e.progress.finished ? 1 : 2
+    const sorted = others.slice().sort((a, b) => {
+        if (!!a.isLead !== !!b.isLead)
+            return a.isLead ? -1 : 1
+        if (readRank(a) !== readRank(b))
+            return readRank(a) - readRank(b)
+        if (a.lastReadAt && b.lastReadAt && a.lastReadAt !== b.lastReadAt)
+            return Date.parse(b.lastReadAt) - Date.parse(a.lastReadAt)
+        if (audioOnly(a) !== audioOnly(b))
+            return audioOnly(a) ? 1 : -1
+        const aYear = a.publishedYear ?? null, bYear = b.publishedYear ?? null
+        if (aYear !== bYear)
+            return aYear === null ? 1 : bYear === null ? -1 : bYear - aYear
+        return a.bookId - b.bookId
+    })
+    return sorted.map(e => {
+        const label = base(e)
+        const collides = counts[label.toLowerCase()] > 1 && label !== e.libraryName
+        return {bookId: e.bookId, label: collides ? label + " · " + e.libraryName : label,
+                formats: e.formats || []}
+    })
+}

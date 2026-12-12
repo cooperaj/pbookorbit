@@ -21,7 +21,8 @@ one of the device's built-in apps rather than a port of something else.
 - Ebooks, audiobooks and downloaded only are the same in every view, and kept for next
   time. A search starts with them, and changing them there changes only that search.
 - Pages for each book and author, with links through to everything else by that author
-  or in that series.
+  or in that series. A book's page lists its other editions linked in BookOrbit (another
+  library's copy, an audiobook with another narrator), each opening its own page.
 - Search that updates as you type, and remembers recent searches. Results can be narrowed
   to one library, ebooks, audiobooks or downloaded books, and sorted like the library.
 - Ebooks download to `Books` and open in the reader. Audiobooks go to `Audio Books` and

@@ -37,6 +37,11 @@ QJsonObject companionsFilter(const QVariantList &books);
 // "content" (the same book in another format). Cover, metadata and supplement files are
 // skipped.
 QList<QVariantMap> bookFiles(const QVariantMap &book);
+// A list entry for a book from its details (GET /books/:id), such as another edition the
+// lists haven't shown: authors as names, the files the lists give, and whether it has a
+// cover
+QVariantMap entryFromDetails(const QVariantMap &details);
+
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
 // download from
