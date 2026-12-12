@@ -96,6 +96,9 @@ protected:
     virtual QVariantList localBooks() const { return m_localBooks; }
     // Whether the list has sections. Search results have none, as from the server.
     virtual bool sectioned() const { return true; }
+    // Whether a series with two or more books in the list shows as one row for the series
+    // (isSeries), as the library does, rather than a row per book
+    virtual bool collapsesSeries() const { return false; }
     // A book's sort key for listing local books, matching the server's
     virtual QString sortKey(const QVariantMap &book, const QString &field) const;
     // Whether an audiobook row may be hidden for an ebook record that is maybe in the list
@@ -163,6 +166,14 @@ private:
                           std::function<void(const QVariantList &rows)> then);
     // A row for a record, sectioned by day if the list is
     QVariantMap decorateBook(const QVariantMap &book) const;
+    // A series' row, from its first book's (sectioned by its dates, which the caller sets
+    // to the series' latest): {isSeries: true, title and name: the series' name, bookCount,
+    // covers: [{id, coverVersion}] of its first two books, authors}
+    QVariantMap seriesRow(const QVariantMap &first, const QString &name, int bookCount,
+                          const QVariantList &coverIds) const;
+    // For showListedBooks(): the rows (sort key, row) of each series with two or more of
+    // them become one series row, sorted by its name (A-Z), first author or latest date
+    void collapseListedSeries(QList<QPair<QString, QVariantMap>> &books, const QString &field) const;
     // Marks which rows from first to last start a section
     void updateSectionStarts(int first, int last);
     // Shows the cached rows, if they're for this sort and filter

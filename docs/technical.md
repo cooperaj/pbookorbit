@@ -152,6 +152,15 @@ downloaded books in the list's library.
 `BooksOfPage` extends `BookListPage`, and `AuthorSeriesPage` extends `GroupListPage`, each
 adding a title and model.
 
+The library shows a series with two or more books as one row (`collapsesSeries()`). It
+asks the server for its books with `collapseSeries`, which returns each series as its
+first book with `collapsedSeries`, and makes that a series row (`isSeries`, see
+`PagedBookList::seriesRow()`). Its `BookRow` looks like a `GroupRow` (two covers stacked,
+`CoverStack`, and the book count), has no book menu, and opens the series' books. A series
+of one book stays that book's row. Lists of local books fold the same way
+(`collapseListedSeries()`), counting an ebook and its audiobook once; the server counts
+them as two.
+
 ![ListPage, what it's given, the two lists and rows that extend it, and the pages built on them](images/list-pages-components.svg)
 
 ### Rows
@@ -803,6 +812,12 @@ On a 401 the client refreshes and retries the request once.
   `authors`, `seriesName`, `seriesIndex`, `files: [{id, format, role, sizeBytes}]`,
   `hasCover`, `readingProgress` and `readStatus`. Sort fields are listed in
   `StaticSortField`.
+- With `"collapseSeries": true` the query returns each series as one entry: its first
+  book, with `collapsedSeries: {bookCount, readCount, coverBookIds, seriesLatestAddedAt,
+  ...}`. A series of one book has it too. Series sort by name for title and by their
+  latest book for date added; `total` counts the entries, `bookTotal` the books. Records
+  count separately, so an ebook and its audiobook stored apart are two. Jump buckets take
+  it too.
 - `POST /books/query` takes the same query across every library the user can see. It has
   no jump buckets, and its title order uses a sort title the items don't include, so
   lists from it sorted by title or author have no A-Z sections.

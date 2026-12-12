@@ -13,6 +13,8 @@ one of the device's built-in apps rather than a port of something else.
 - The library is laid out like the PocketBook's own library app, with covers, authors and
   series. You can filter to ebooks or audiobooks, sort it a few ways, jump to a letter
   with the A-Z rail and page through with the page keys.
+- A series with two or more books shows as one row in the library, which opens its
+  books, as BookOrbit's web library does with series collapsed.
 - Tabs for collections, series and authors, with series and authors filtered to ebooks,
   audiobooks or downloaded books like the library.
 - If your server has several libraries, each view's filter menu chooses which one it

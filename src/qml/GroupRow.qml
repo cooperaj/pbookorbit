@@ -30,35 +30,12 @@ ListRow {
     picture: Item {
         anchors.fill: parent
 
-        // Behind, smaller, in the top right corner
-        Cover {
-            objectName: "backCover"
-            visible: row.stackBooks.length > 1
-            x: row.coverWidth - width
-            width: Math.round(row.coverWidth * 0.74)
-            height: Math.round(row.coverHeight * 0.74)
-            corner: "topRight"
-            book: row.stackBooks.length > 1 ? row.stackBooks[1] : ({})
-        }
-        // In front, in the bottom left corner, with a white edge over the one behind. Opaque,
-        // to hide it.
-        Cover {
-            objectName: "frontCover"
-            visible: row.stackBooks.length > 0
-            y: row.coverHeight - height
-            width: Math.round(row.coverWidth * 0.86)
-            height: Math.round(row.coverHeight * 0.86)
-            corner: "bottomLeft"
-            edge: 2
-            book: row.stackBooks.length > 0 ? row.stackBooks[0] : ({})
-        }
-        // No covers (yet): an outline in their place
-        Rectangle {
-            objectName: "noCovers"
+        CoverStack {
             anchors.fill: parent
-            visible: row.stackBooks.length === 0 && !row.isAuthor
-            border.width: 1
-            border.color: "#cccccc"
+            stackCovers: row.stackBooks
+            coverWidth: row.coverWidth
+            coverHeight: row.coverHeight
+            outline: !row.isAuthor
         }
 
         // Author photo or initials, 3:4, as wide as a cover, centred

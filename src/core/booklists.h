@@ -24,6 +24,8 @@ public:
 protected:
     // Those in the session's library
     QVariantList localBooks() const override;
+    // A series with two or more books is one row, which opens its books
+    bool collapsesSeries() const override { return true; }
 };
 
 // Books matching a search of titles, authors and series, in a library or every library,

@@ -194,6 +194,10 @@ QJsonObject PagedBookList::bookQuery() const
         rules.append(rule("format", "includesAny", QJsonArray::fromStringList(m_formats)));
     if (!rules.isEmpty())
         query.insert("filter", group("AND", rules));
+    // Each series as one entry, its first book, with collapsedSeries saying how many books
+    // it has. Sorted by the series' name for A-Z, its latest book for date added.
+    if (collapsesSeries())
+        query.insert("collapseSeries", true);
     return query;
 }
 
@@ -278,6 +282,8 @@ void PagedBookList::showListedBooks()
         addCompanions(row, records, false);
         books.append({sortKey(book, field), row});
     }
+    if (collapsesSeries() && field != "seriesIndex")
+        collapseListedSeries(books, field);
     const bool descending = m_sortDescending && !byTitle;
     std::stable_sort(books.begin(), books.end(), [descending](const auto &a, const auto &b) {
         const int order = QString::localeAwareCompare(a.first.toLower(), b.first.toLower());
@@ -443,13 +449,37 @@ void PagedBookList::loadPage(int page)
                 return;   // stale reply
             const QJsonObject result = doc.object();
             const int total = result.value("total").toInt();
-            m_details->updateSavedBooks(result.value("items").toArray());
+            QJsonArray items;   // without what a collapsed series adds
             QVariantList books;
             QVariantList records;
-            for (const QJsonValue &item : result.value("items").toArray()) {
-                records.append(item.toObject().toVariantMap());
-                books.append(decorateBook(records.last().toMap()));
+            for (const QJsonValue &value : result.value("items").toArray()) {
+                QJsonObject item = value.toObject();
+                const QVariantMap collapsed = item.take("collapsedSeries").toObject().toVariantMap();
+                items.append(item);
+                const QVariantMap record = item.toVariantMap();
+                // A series of one book is that book's row
+                const int bookCount = collapsed.value("bookCount").toInt();
+                if (bookCount < 2) {
+                    records.append(record);
+                    books.append(decorateBook(record));
+                    continue;
+                }
+                // Dated by its latest book, as the server sorts it. The covers' versions
+                // aren't given, except this book's.
+                QVariantMap first = record;
+                const QString latest = collapsed.value("seriesLatestAddedAt").toString();
+                if (!latest.isEmpty())
+                    first.insert("addedAt", latest);
+                QVariantList covers;
+                for (const QVariant &id : collapsed.value("coverBookIds").toList()) {
+                    covers.append(QVariantMap{{"id", id.toInt()},
+                                              {"coverVersion", id.toInt() == record.value("id").toInt()
+                                                                   ? record.value("coverVersion").toString() : QString()}});
+                }
+                books.append(seriesRow(first, record.value("seriesName").toString().trimmed(), bookCount, covers));
+                records.append(QVariantMap());   // nothing to look up for it
             }
+            m_details->updateSavedBooks(items);
 
             // Shown once merged with their companions, so an ebook and its audiobook don't
             // show as two rows first
@@ -502,14 +532,20 @@ void PagedBookList::loadPage(int page)
 void PagedBookList::lookUpCompanions(const QVariantList &books, const QVariantList &rows, int generation,
                                      std::function<void(const QVariantList &rows)> then)
 {
-    if (books.isEmpty()) {
+    // Not series rows, which have no record here
+    QVariantList lookedUp;
+    for (const QVariant &book : books) {
+        if (!book.toMap().isEmpty())
+            lookedUp.append(book);
+    }
+    if (lookedUp.isEmpty()) {
         then(rows);
         return;
     }
 
     // Every record of the books on the page, ignoring the list's filter
     const QJsonObject query{
-        {"filter", companionsFilter(books)},
+        {"filter", companionsFilter(lookedUp)},
         {"pagination", QJsonObject{{"page", 0}, {"size", COMPANIONS_PAGE_SIZE}}},
     };
     m_session->callJson("POST", m_companionsPath, QJsonDocument(query),
@@ -528,6 +564,8 @@ void PagedBookList::lookUpCompanions(const QVariantList &books, const QVariantLi
             QList<std::pair<int, QList<QVariantMap>>> maybeHidden;
             for (int i = 0; i < books.size(); i++) {
                 const QVariantMap book = books.at(i).toMap();
+                if (book.isEmpty())
+                    continue;   // a series
                 QList<QVariantMap> companions;
                 for (const QVariantMap &record : byKey.value(companionKey(book))) {
                     if (record.value("id") != book.value("id"))
@@ -573,6 +611,83 @@ QVariantMap PagedBookList::decorateBook(const QVariantMap &book) const
     if (m_sections == Sections::Days)
         dayField = m_sortField == "lastReadAt" ? "lastOpenedAt" : "addedAt";
     return row(book, dayField);
+}
+
+QVariantMap PagedBookList::seriesRow(const QVariantMap &first, const QString &name, int bookCount,
+                                     const QVariantList &covers) const
+{
+    QVariantMap series = decorateBook(first);
+    series.insert("isSeries", true);
+    series.insert("title", name);
+    series.insert("name", name);
+    series.insert("bookCount", bookCount);
+    series.insert("covers", covers.mid(0, 2));
+    // Nothing of its first book's own
+    series.insert("statusText", QString());
+    series.insert("seriesText", QString());
+    series.insert("variants", QVariantList());
+    series.insert("formats", QStringList());
+    return series;
+}
+
+void PagedBookList::collapseListedSeries(QList<QPair<QString, QVariantMap>> &books, const QString &field) const
+{
+    // Each series' rows, by its name ignoring case and spaces around it, in the order first
+    // seen
+    QHash<QString, QList<QVariantMap>> bySeries;
+    QStringList names;
+    for (const auto &[key, row] : std::as_const(books)) {
+        const QString name = row.value("seriesName").toString().trimmed().toLower();
+        if (name.isEmpty())
+            continue;
+        if (!bySeries.contains(name))
+            names.append(name);
+        bySeries[name].append(row);
+    }
+
+    QHash<QString, QPair<QString, QVariantMap>> seriesRows;   // by name
+    for (const QString &name : std::as_const(names)) {
+        QList<QVariantMap> rows = bySeries.value(name);
+        if (rows.size() < 2)
+            continue;
+        // In series order, unnumbered last
+        std::stable_sort(rows.begin(), rows.end(), [this](const QVariantMap &a, const QVariantMap &b) {
+            return sortKey(a, "seriesIndex") < sortKey(b, "seriesIndex");
+        });
+        // Dated by its latest book, and sorted by its name, first book's author or that date
+        QVariantMap first = rows.first();
+        QString addedAt, openedAt;
+        QVariantList covers;
+        for (const QVariantMap &row : std::as_const(rows)) {
+            addedAt = qMax(addedAt, row.value("addedAt").toString());
+            openedAt = qMax(openedAt, row.value("lastOpenedAt").toString());
+            covers.append(QVariantMap{{"id", row.value("id")}, {"coverVersion", row.value("coverVersion")}});
+        }
+        first.insert("addedAt", addedAt);
+        if (!openedAt.isEmpty())
+            first.insert("lastOpenedAt", openedAt);
+        const QString shownName = first.value("seriesName").toString().trimmed();
+        const QString key = field == "author" ? sortKey(first, field)
+                          : field == "addedAt" ? addedAt
+                          : shownName;
+        seriesRows.insert(name, {key, seriesRow(first, shownName, int(rows.size()), covers)});
+    }
+    if (seriesRows.isEmpty())
+        return;
+
+    // The series' row where its first row was, and none for its other rows
+    QList<QPair<QString, QVariantMap>> collapsed;
+    QSet<QString> placed;
+    for (const auto &book : std::as_const(books)) {
+        const QString name = book.second.value("seriesName").toString().trimmed().toLower();
+        if (!seriesRows.contains(name)) {
+            collapsed.append(book);
+        } else if (!placed.contains(name)) {
+            placed.insert(name);
+            collapsed.append(seriesRows.value(name));
+        }
+    }
+    books = std::move(collapsed);
 }
 
 void PagedBookList::updateSectionStarts(int first, int last)
