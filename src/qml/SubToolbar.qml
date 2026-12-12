@@ -146,7 +146,7 @@ Item {
         icon: (bar.holdSortIcon ? bar.heldReversed : bar.query && bar.query.sortReversed)
               ? "sorting_ascending" : "sorting_descending"
         held: bar.holdSortIcon
-        text: bar.query ? "By " + bar.query.sortName : ""
+        text: bar.query ? qsTr("By %1", "the sort, e.g. By Title").arg(bar.query.sortName) : ""
         spacing: Units.dp(10)
         open: bar.sortOpen
         iconIsButton: true

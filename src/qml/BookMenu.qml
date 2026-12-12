@@ -149,7 +149,7 @@ Item {
         PopupMenuItem {
             objectName: "bookInfo"
             icon: "info"
-            text: "Book info"
+            text: qsTr("Book info")
             onClicked: {
                 bookMenu.close()
                 bookMenu.infoChosen(bookMenu.book)
@@ -159,7 +159,7 @@ Item {
             objectName: "authorBooks"
             visible: bookMenu.authors.length > 0
             icon: "search"
-            text: "All books of author"
+            text: qsTr("All books of author")
             onClicked: {
                 bookMenu.close()
                 bookMenu.booksOfChosen("author", bookMenu.authors)
@@ -169,7 +169,7 @@ Item {
             objectName: "seriesBooks"
             visible: bookMenu.series !== ""
             icon: "search"
-            text: "All books of series"
+            text: qsTr("All books of series")
             onClicked: {
                 bookMenu.close()
                 bookMenu.booksOfChosen("series", [bookMenu.series])
@@ -179,7 +179,7 @@ Item {
             objectName: "deleteBook"
             visible: bookMenu.onDevice
             icon: "trash"
-            text: "Delete"
+            text: qsTr("Delete")
             onClicked: {
                 bookMenu.close()
                 bookMenu.deleteChosen(bookMenu.book)

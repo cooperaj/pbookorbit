@@ -7,9 +7,8 @@ GroupListPage {
     // The author's name
     property string name
 
-    title: "Series / " + name
+    title: qsTr("Series / %1").arg(name)
     groups: bookOrbit.authorSeries
-    noun: "series"
-    unfilteredText: "None of their books are in a series."
-    offlineGroups: "series with downloaded books"
+    kind: "series"
+    unfilteredText: qsTr("None of their books are in a series.")
 }

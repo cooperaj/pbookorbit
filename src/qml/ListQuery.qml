@@ -24,7 +24,7 @@ QtObject {
     readonly property bool allContent: ebooks && audiobooks
     // The formats shown, none for all
     readonly property var formats: allContent ? [] : downloads.formatsOf(ebooks ? "ebook" : "audiobook")
-    // "books", "ebooks" or "audiobooks", for empty lists
+    // "books", "ebooks" or "audiobooks", which the empty lists' texts are chosen by
     readonly property string contentNoun: allContent ? "books" : ebooks ? "ebooks" : "audiobooks"
     // The same, after "downloaded" when downloaded only
     readonly property string listedNoun: (downloadedOnly ? "downloaded " : "") + contentNoun
@@ -41,7 +41,7 @@ QtObject {
         const libraries = bookOrbit.session.libraries
         if (!hasLibraries || libraries.length < 2 || !bookOrbit.session.online)
             return []
-        return (allLibraries ? [{ id: -1, name: "All libraries" }] : []).concat(libraries)
+        return (allLibraries ? [{ id: -1, name: qsTr("All libraries") }] : []).concat(libraries)
     }
 
     // The filter button's label: the library when there's a choice of them, else the
@@ -51,8 +51,8 @@ QtObject {
         if (library)
             return library.name
         if (hasLibraries && bookOrbit.session.online && bookOrbit.session.libraries.length === 0)
-            return "Library"
-        return allContent ? "All titles" : ebooks ? "Ebooks" : "Audiobooks"
+            return qsTr("Library")
+        return allContent ? qsTr("All titles") : ebooks ? qsTr("Ebooks") : qsTr("Audiobooks")
     }
     // Whether the view has a filter button
     readonly property bool hasFilter: hasContentType || libraryOptions.length > 0

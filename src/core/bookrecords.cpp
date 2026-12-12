@@ -1,6 +1,7 @@
 #include "core/bookrecords.h"
 #include "core/formats.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <algorithm>
@@ -205,16 +206,16 @@ static QString statusText(const QVariantMap &book)
     const QString status = book.value("readStatus").toMap().value("status").toString();
     const double progress = book.value("readingProgress").toDouble();
     if (isFinished(book))
-        return "Completed";
+        return QCoreApplication::translate("bookrecords", "Completed");
     if (status == "on_hold")
-        return "On hold";
+        return QCoreApplication::translate("bookrecords", "On hold");
     if (status == "abandoned")
-        return "Abandoned";
+        return QCoreApplication::translate("bookrecords", "Abandoned");
     // Never "0%" or "100%" for a book that is part read
     if (progress > 0)
-        return QString("%1% read").arg(qBound(1, qRound(progress), 99));
+        return QCoreApplication::translate("bookrecords", "%1% read").arg(qBound(1, qRound(progress), 99));
     if (status == "reading" || status == "rereading")
-        return "Reading";
+        return QCoreApplication::translate("bookrecords", "Reading");
     return {};
 }
 
@@ -241,7 +242,7 @@ QVariantMap row(const QVariantMap &book, const QString &dayField)
             row.insert("sectionLabel", date.toString("yyyy/MM/dd"));
         } else {
             section = "never";
-            row.insert("sectionLabel", "Never");
+            row.insert("sectionLabel", QCoreApplication::translate("bookrecords", "Never"));
         }
     }
     row.insert("section", section);

@@ -14,7 +14,7 @@ PopupMenuItem {
     objectName: "openWith"
     visible: target !== null
     icon: "e3_menu_open"
-    text: "Open with"
+    text: qsTr("Open with")
     arrow: expanded ? "up" : "down"
     onClicked: expanded = !expanded
 }

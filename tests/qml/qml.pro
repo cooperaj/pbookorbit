@@ -7,6 +7,8 @@ include(../common.pri)
 include(../support/support.pri)
 # The app's icons (qrc:/icons/...). The tests load the QML itself from src/qml on disk.
 RESOURCES += ../../src/qml.qrc
+# And its translations, :/i18n/...
+include(../../src/translations.pri)
 
 # Editable in the IDE, not compiled
 DISTFILES += $$files(*.qml, true) $$files(../fixtures/*, true)

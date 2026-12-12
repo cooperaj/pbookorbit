@@ -160,7 +160,7 @@ Item {
             FieldLabel {
                 id: serverLabel
                 visible: serverField.visible
-                text: "Server"
+                text: qsTr("Server")
             }
         }
 
@@ -174,7 +174,7 @@ Item {
                 onAccepted: passwordField.forceActiveFocus()
                 onActiveFocusChanged: Qt.callLater(page.updateKeyboardShift)
             }
-            FieldLabel { text: "Username" }
+            FieldLabel { text: qsTr("Username") }
         }
 
         Column {
@@ -186,7 +186,7 @@ Item {
                 onAccepted: page.signIn()
                 onActiveFocusChanged: Qt.callLater(page.updateKeyboardShift)
             }
-            FieldLabel { text: "Password" }
+            FieldLabel { text: qsTr("Password") }
         }
 
         // The last error. Keeps its space so the button doesn't jump.
@@ -202,7 +202,7 @@ Item {
         PillButton {
             objectName: "signInButton"
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "Sign in"
+            text: qsTr("Sign in")
             busy: bookOrbit.session.busy
             enabled: page.canSignIn
             onClicked: page.signIn()
@@ -213,8 +213,8 @@ Item {
         objectName: "offlineState"
         anchors.fill: parent
         visible: page.noNetwork
-        title: "Currently offline"
-        text: "Connect to Wi-Fi to sign in to BookOrbit."
+        title: qsTr("Currently offline")
+        text: qsTr("Connect to Wi-Fi to sign in to BookOrbit.")
 
         // Shows the system's Wi-Fi dialog, and the form again once connected
         Item {
@@ -225,7 +225,7 @@ Item {
                 objectName: "connectButton"
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Connect"
+                text: qsTr("Connect")
                 busy: bookOrbit.session.busy
                 onClicked: bookOrbit.session.goOnline()
             }

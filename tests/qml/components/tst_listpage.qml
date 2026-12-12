@@ -140,9 +140,9 @@ UiTestCase {
         make(0)
 
         compare(root.offlineText(), "You're currently offline, only downloaded books can be shown.")
-        compare(root.offlineText("series with downloaded books"),
+        compare(root.offlineText("series"),
                 "You're currently offline, only series with downloaded books can be shown.")
-        compare(root.offlineText("downloaded books", "searched"),
+        compare(root.offlineText("searched"),
                 "You're currently offline, only downloaded books can be searched.")
     }
 

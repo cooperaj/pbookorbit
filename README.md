@@ -32,6 +32,8 @@ one of the device's built-in apps rather than a port of something else.
 - Follows the system's text size, bold text, grey text contrast and OpenDyslexic font.
 - Adds its own tile to the applications screen, and shows up properly in the task
   manager.
+- In English or German, following the device's language. See
+  [docs/translating.md](docs/translating.md) for adding another.
 
 ## Screenshots
 

@@ -209,7 +209,7 @@ void Downloads::download(const QVariantMap &book, int fileId)
     m_part.setFileName(QString());
     emit changed();
     if (file.isEmpty()) {
-        finish("This book has no file to download");
+        finish(tr("This book has no file to download"));
         return;
     }
 
@@ -223,12 +223,12 @@ void Downloads::download(const QVariantMap &book, int fileId)
     const QString folder = folderFor(format);
     const QString folderName = file.value("folder").toString();
     if (!QDir().mkpath(folder)) {
-        finish(QString("Can't create the %1 folder").arg(folderName));
+        finish(tr("Can't create the %1 folder").arg(folderName));
         return;
     }
     m_part.setFileName(QString("%1/.pbookorbit-%2.part").arg(folder).arg(file.value("id").toInt()));
     if (!m_part.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        finish(QString("Can't write to the %1 folder: %2").arg(folderName, m_part.errorString()));
+        finish(tr("Can't write to the %1 folder: %2").arg(folderName, m_part.errorString()));
         return;
     }
 
@@ -253,7 +253,7 @@ void Downloads::download(const QVariantMap &book, int fileId)
                     return;   // an error message, not the book
                 const QByteArray data = reply->readAll();
                 if (m_part.write(data) != data.size()) {
-                    m_error = "Can't write the book: " + m_part.errorString();
+                    m_error = tr("Can't write the book: %1").arg(m_part.errorString());
                     reply->abort();
                 }
             });
@@ -272,7 +272,7 @@ void Downloads::download(const QVariantMap &book, int fileId)
                                      .arg(m_part.size()));
                 if (reply->error() != QNetworkReply::NoError) {
                     finish(!m_error.isEmpty() ? m_error
-                           : status ? QString("The server couldn't send the book (HTTP %1)").arg(status)
+                           : status ? tr("The server couldn't send the book (HTTP %1)").arg(status)
                                     : reply->errorString());
                     return;
                 }
@@ -286,7 +286,7 @@ void Downloads::download(const QVariantMap &book, int fileId)
                 for (int n = 2; QFileInfo::exists(path); n++)
                     path = QString("%1/%2 (%3).%4").arg(folder, info.completeBaseName()).arg(n).arg(info.suffix());
                 if (!m_part.rename(path)) {
-                    finish("Can't save the book: " + m_part.errorString());
+                    finish(tr("Can't save the book: %1").arg(m_part.errorString()));
                     return;
                 }
                 m_part.setFileName(QString());   // the book now, not the part file

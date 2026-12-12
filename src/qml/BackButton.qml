@@ -9,5 +9,5 @@ IconButton {
     anchors.verticalCenter: parent.verticalCenter
     icon: "back"
     pressedIcon: "back_inv"
-    fallbackText: "Back"
+    fallbackText: qsTr("Back")
 }

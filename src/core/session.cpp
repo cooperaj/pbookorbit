@@ -96,7 +96,7 @@ void Session::signIn(const QString &server, const QString &username, const QStri
 {
     const QString serverUrl = normalisedServerUrl(server);
     if (serverUrl.isEmpty()) {
-        setError("That isn't a server address");
+        setError(tr("That isn't a server address"));
         return;
     }
     setError(QString());
@@ -205,7 +205,7 @@ void Session::withLibrary(std::function<void(int libraryId)> then, ErrorHandler 
             }
             if (libraries.isEmpty()) {
                 // The server replied, so not offline
-                fail(200, "No libraries on this server");
+                fail(200, tr("No libraries on this server"));
                 return;
             }
             m_libraries = libraries;
@@ -279,7 +279,7 @@ void Session::callJson(const QByteArray &method, const QString &path, const QJso
             QJsonParseError parseError;
             const QJsonDocument doc = QJsonDocument::fromJson(data, &parseError);
             if (parseError.error != QJsonParseError::NoError) {
-                onFailed("Unexpected response from server: " + parseError.errorString());
+                onFailed(tr("Unexpected response from server: %1").arg(parseError.errorString()));
                 return;
             }
             onSuccess(doc);
@@ -301,7 +301,7 @@ void Session::call(const QByteArray &method, const QString &path, const QJsonDoc
         if (!m_accessToken.isEmpty())
             call(method, path, body, onSuccess, onError, quiet, retried);
         else if (!m_online)
-            onError(0, NO_CONNECTION);
+            onError(0, noConnection());
         else if (m_refreshStatus != 0)
             onError(m_refreshStatus, m_refreshError);
     };
@@ -315,7 +315,7 @@ void Session::call(const QByteArray &method, const QString &path, const QJsonDoc
     }
     if (m_accessToken.isEmpty()) {
         if (m_refreshToken.isEmpty()) {
-            onError(0, "Not signed in");
+            onError(0, tr("Not signed in"));
             return;
         }
         // Saved session but no access token yet (first request, or the last refresh failed,
@@ -370,7 +370,7 @@ void Session::refreshSession(std::function<void()> then)
             // down) keep the session for next time.
             if (status == 401) {
                 clearSession();
-                setError("Session expired, please sign in again");
+                setError(tr("Session expired, please sign in again"));
             } else if (status != 0) {
                 m_refreshStatus = status;
                 m_refreshError = message;
@@ -418,14 +418,14 @@ void Session::failOffline(const ErrorHandler &onError)
 {
     setOnline(false);
     // Later, like a reply, so callers finish setting up first
-    QTimer::singleShot(0, this, [onError]() { onError(0, NO_CONNECTION); });
+    QTimer::singleShot(0, this, [onError]() { onError(0, noConnection()); });
 }
 
 void Session::startStream(const QString &path, std::function<void(QNetworkReply *)> onStarted,
                                   ErrorHandler onError)
 {
     if (m_refreshToken.isEmpty()) {
-        onError(0, "Not signed in");
+        onError(0, tr("Not signed in"));
         return;
     }
     if (!network::ensure()) {
@@ -434,12 +434,12 @@ void Session::startStream(const QString &path, std::function<void(QNetworkReply 
     }
     refreshSession([=]() {
         if (!m_online) {
-            onError(0, NO_CONNECTION);
+            onError(0, noConnection());
             return;
         }
         if (!m_signedIn || m_accessToken.isEmpty()) {
             onError(0, !m_refreshError.isEmpty() ? m_refreshError
-                       : !m_error.isEmpty() ? m_error : QString("Not signed in"));
+                       : !m_error.isEmpty() ? m_error : tr("Not signed in"));
             return;
         }
         QNetworkRequest request(QUrl(m_serverUrl + "/api/v1" + path));
@@ -511,7 +511,7 @@ void Session::sendNow(const QByteArray &method, const QString &path, const QJson
                              .arg(data.size()).arg(timer.elapsed()));
         if (reply->error() != QNetworkReply::NoError) {
             if (status == 0) {
-                onError(0, networkConnected() ? NO_REPLY : NO_CONNECTION);
+                onError(0, networkConnected() ? noReply() : noConnection());
                 return;
             }
             // NestJS error body: {"statusCode": 401, "message": "Invalid credentials" | [...]}

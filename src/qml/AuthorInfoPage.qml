@@ -55,7 +55,7 @@ InfoPage {
         return names.sort((a, b) => a.localeCompare(b))
     }
 
-    title: "Author info / " + (author.name || "")
+    title: qsTr("Author info / %1").arg(author.name || "")
 
     // Photo with the main fields beside it
     Item {
@@ -77,19 +77,19 @@ InfoPage {
 
             Repeater {
                 model: [
-                    ["Name", page.author.name || ""],
-                    ["Born", Format.date(page.details.birthDate, page.details.birthYear)],
-                    ["Died", Format.date(page.details.deathDate, page.details.deathYear)],
-                    ["Genres", (page.details.genres || []).join(", ")],
-                    ["Website", page.details.website || ""],
+                    [qsTr("Name"), page.author.name || ""],
+                    [qsTr("Born"), Format.date(page.details.birthDate, page.details.birthYear)],
+                    [qsTr("Died"), Format.date(page.details.deathDate, page.details.deathYear)],
+                    [qsTr("Genres"), (page.details.genres || []).join(", ")],
+                    // Third: opens in the system browser
+                    [qsTr("Website"), page.details.website || "", true],
                 ]
                 InfoField {
                     required property var modelData
                     width: fields.width
                     label: modelData[0]
                     value: modelData[1]
-                    // Opens in the system browser
-                    link: modelData[0] === "Website" && browser.available
+                    link: modelData.length > 2 && browser.available
                     onLinkClicked: browser.open(value)
                 }
             }
@@ -105,9 +105,9 @@ InfoPage {
     InfoCells {
         width: parent.width
         cells: [
-            ["Books", (page.author.bookCount || "").toString(), true],
-            ["Series", page.seriesCount < 0 ? "" : page.seriesCount.toString(), page.seriesCount !== 0],
-            ["Format", Format.formats(page.author.formats || [])],
+            [qsTr("Books"), (page.author.bookCount || "").toString(), true],
+            [qsTr("Series"), page.seriesCount < 0 ? "" : page.seriesCount.toString(), page.seriesCount !== 0],
+            [qsTr("Format"), Format.formats(page.author.formats || [])],
         ]
         onCellClicked: (index) => index === 0 ? page.booksClicked() : page.seriesClicked()
     }
@@ -117,7 +117,7 @@ InfoPage {
 
     InfoField {
         width: parent.width
-        label: "Description"
+        label: qsTr("Description")
         value: page.details.description || ""
         showLine: false
     }

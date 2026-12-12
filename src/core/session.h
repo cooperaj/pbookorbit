@@ -33,7 +33,7 @@ class Session : public QObject
     // Whether the server can be reached, as far as the app knows. Starts true; goes false
     // when a request gets no reply or Wi-Fi can't reconnect without asking, and true again
     // on any reply. While false, requests other than goOnline(), sign-in and downloads
-    // fail at once with NO_CONNECTION.
+    // fail at once with noConnection().
     Q_PROPERTY(bool online READ online NOTIFY onlineChanged)
     // Whether the device has a network connection, as the system reports it. Nothing tells
     // the app when that changes, so it's looked at again whenever online changes. Offline
@@ -52,10 +52,11 @@ public:
     using ErrorHandler = std::function<void(int status, const QString &message)>;
     // A failure's message, or an empty one when offline (the header shows that)
     using FailedHandler = std::function<void(const QString &error)>;
-    // The error for requests that can't be sent, with status 0
-    static inline const QString NO_CONNECTION = QStringLiteral("No connection");
+    // The error for requests that can't be sent, with status 0. Functions, so they're in the
+    // language chosen at startup.
+    static QString noConnection() { return tr("No connection"); }
     // The error for requests sent that got no reply, with the network up
-    static inline const QString NO_REPLY = QStringLiteral("The server didn't reply");
+    static QString noReply() { return tr("The server didn't reply"); }
 
     explicit Session(Database *database, QObject *parent = nullptr);
 

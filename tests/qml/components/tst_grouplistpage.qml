@@ -31,9 +31,8 @@ UiTestCase {
             height: 800
             model: ListModel { dynamicRoles: true }
             query: ListQuery {}
-            noun: "series"
+            kind: "series"
             unfilteredText: "Series show here."
-            offlineGroups: "series with downloaded books"
             online: true
             loaded: true
         }

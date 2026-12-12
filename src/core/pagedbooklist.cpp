@@ -5,6 +5,7 @@
 #include "core/session.h"
 #include "core/systemlibrary.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QTimeZone>
@@ -326,7 +327,7 @@ void PagedBookList::showListedBooks()
 static QString dateBucketLabel(const QJsonObject &bucket, const QJsonObject &granularity)
 {
     if (bucket.value("isUnknown").toBool())
-        return QStringLiteral("Never");
+        return QCoreApplication::translate("PagedBookList", "Never");
     const QString key = bucket.value("key").toString();
     const int step = granularity.value("step").toInt(1);
     if (granularity.value("unit").toString() == "year" && step > 1)
