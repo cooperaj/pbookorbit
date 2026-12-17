@@ -33,7 +33,8 @@ SOURCES += \
     $$PWD/ui/invertedimageprovider.cpp \
     $$PWD/ui/launchertile.cpp \
     $$PWD/ui/theme.cpp \
-    $$PWD/ui/themeimageprovider.cpp
+    $$PWD/ui/themeimageprovider.cpp \
+    $$PWD/ui/translations.cpp
 HEADERS += \
     $$PWD/core/bookfinder.h \
     $$PWD/core/browser.h \
@@ -68,7 +69,8 @@ HEADERS += \
     $$PWD/ui/invertedimageprovider.h \
     $$PWD/ui/launchertile.h \
     $$PWD/ui/theme.h \
-    $$PWD/ui/themeimageprovider.h
+    $$PWD/ui/themeimageprovider.h \
+    $$PWD/ui/translations.h
 
 # qmake SUGGESTED_SERVER=books.example.com prefills the server field, for builds handed to
 # users of that server. It's written to a generated header only when it changes, so

@@ -3,7 +3,7 @@
 PB_KIT ?= kit
 PB := $(if $(wildcard $(PB_KIT)/pb.sh),$(PB_KIT)/pb.sh,pb)
 
-.PHONY: setup run run-offline pc arm release test test-map shell clean icons
+.PHONY: setup run run-offline pc arm release test test-map translations shell clean icons
 
 # Fetch the kit, its SDK and the container image
 setup:
@@ -43,6 +43,11 @@ test:
 # What the tests cover, as Markdown: each file's tests' names as sentences. Needs python3.
 test-map:
 	@python3 tests/map.py
+
+# Update translations/*.ts with the texts in the code, for translating; see
+# docs/translating.md
+translations:
+	$(PB) shell . < scripts/update-translations.sh
 
 # Render the icons built into the app (src/icons/*.bmp) from their SVG sources
 # Needs rsvg-convert and ImageMagick.

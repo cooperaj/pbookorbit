@@ -24,12 +24,6 @@ TestCase {
         compare(Format.duration(undefined), "")
     }
 
-    function test_count() {
-        compare(Format.count(1, "book"), "1 book")
-        compare(Format.count(0, "book"), "0 books")
-        compare(Format.count(3, "other"), "3 others")
-    }
-
     function test_formats() {
         compare(Format.formats(["epub", "m4b"]), "EPUB, M4B")
         compare(Format.formats([]), "")

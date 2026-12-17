@@ -44,9 +44,16 @@ Rectangle {
     property string emptyTitle
     property string emptyText
 
-    // For emptyText offline: "You're currently offline, only downloaded books can be shown."
-    function offlineText(what = "downloaded books", verb = "shown") {
-        return "You're currently offline, only " + what + " can be " + verb + "."
+    // For emptyText offline, about a list of "books" ("You're currently offline, only
+    // downloaded books can be shown."), the books "searched", or the "collections", "series"
+    // or "authors"
+    function offlineText(list = "books") {
+        return list === "searched" ? qsTr("You're currently offline, only downloaded books can be searched.")
+             : list === "collections"
+               ? qsTr("You're currently offline, only collections containing downloaded books can be shown.")
+             : list === "series" ? qsTr("You're currently offline, only series with downloaded books can be shown.")
+             : list === "authors" ? qsTr("You're currently offline, only authors of downloaded books can be shown.")
+             : qsTr("You're currently offline, only downloaded books can be shown.")
     }
 
     // So the tests can tell the lists apart
@@ -247,7 +254,7 @@ Rectangle {
         anchors.fill: rows
         anchors.topMargin: rows.headerItem ? rows.headerItem.height : 0
         visible: rows.count === 0 && !spinner.visible && (page.empty || page.error !== "")
-        title: page.error !== "" ? "Something went wrong" : page.emptyTitle
+        title: page.error !== "" ? qsTr("Something went wrong") : page.emptyTitle
         text: page.error !== "" ? page.error : page.emptyText
     }
 }

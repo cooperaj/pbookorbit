@@ -33,7 +33,7 @@ Rectangle {
         anchors.verticalCenterOffset: -separator.height / 2
         icon: "home"
         pressedIcon: "home_inv"
-        fallbackText: "Home"
+        fallbackText: qsTr("Home")
         onClicked: header.homeClicked()
     }
 
@@ -104,7 +104,7 @@ Rectangle {
             visible: header.showSearch
             icon: "search"
             pressedIcon: "search_inv"
-            fallbackText: "Search"
+            fallbackText: qsTr("Search")
             onClicked: header.searchClicked()
         }
         IconButton {
@@ -114,7 +114,7 @@ Rectangle {
             // is open
             icon: header.menuOpen ? "bw_menu_close_b" : "bw_menu_open_b"
             pressedIcon: "bw_menu_close_b"
-            fallbackText: "Menu"
+            fallbackText: qsTr("Menu")
             onClicked: header.menuClicked()
         }
     }

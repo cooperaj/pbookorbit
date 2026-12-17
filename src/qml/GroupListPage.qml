@@ -21,17 +21,20 @@ ListPage {
     readonly property bool filteredToDownloads: !!query && query.hasContentType && query.downloadedOnly
     readonly property bool filteredByFormat: !!query && query.hasContentType && !query.allContent
                                              && !filteredToDownloads
-    // What a group is, "author" or "series", and its plural, for the empty state
-    property string noun
-    property string pluralNoun: noun
-    // The empty state's text when nothing is filtered out, and offline
+    // The groups, "series" or "authors", for the empty state
+    property string kind
+    // The empty state's text when nothing is filtered out
     property string unfilteredText
-    property string offlineGroups
 
-    emptyTitle: filteredByFormat ? "No " + pluralNoun + " with " + query.contentNoun : "No " + pluralNoun
-    emptyText: !online ? offlineText(offlineGroups)
-               : filteredToDownloads ? "Turn off Downloaded only to see every " + noun + "."
-               : filteredByFormat ? "Tick Ebooks and Audiobooks to see every " + noun + "."
+    readonly property bool authors: kind === "authors"
+    emptyTitle: !filteredByFormat ? (authors ? qsTr("No authors") : qsTr("No series"))
+                : query.ebooks ? (authors ? qsTr("No authors with ebooks") : qsTr("No series with ebooks"))
+                : authors ? qsTr("No authors with audiobooks") : qsTr("No series with audiobooks")
+    emptyText: !online ? offlineText(kind)
+               : filteredToDownloads ? (authors ? qsTr("Turn off Downloaded only to see every author.")
+                                                : qsTr("Turn off Downloaded only to see every series."))
+               : filteredByFormat ? (authors ? qsTr("Tick Ebooks and Audiobooks to see every author.")
+                                             : qsTr("Tick Ebooks and Audiobooks to see every series."))
                : unfilteredText
     // The client's, unless set
     property bool online: bookOrbit.session.online

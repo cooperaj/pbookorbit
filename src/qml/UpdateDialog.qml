@@ -17,30 +17,32 @@ SystemDialog {
     readonly property var view: {
         const latest = updater.latestVersion
         const installed = updater.version
-        const close = [["Close", "close"]]
-        const changelog = browser.available ? [["Changelog", "changelog"]] : []
+        const close = [[qsTr("Close"), "close"]]
+        const changelog = browser.available ? [[qsTr("Changelog"), "changelog"]] : []
         const views = {
-            checking: {heading: "Checking for updates", message: "Asking GitHub for the latest release…",
-                       buttons: [["Cancel", "close"]]},
-            upToDate: {heading: "PBookOrbit is up to date",
-                       message: "You have the latest version, " + installed + ".", buttons: [["OK", "close"]]},
-            failed: {heading: "Couldn't check for updates", message: updater.error, error: true,
-                     buttons: close.concat([["Try again", "check"]])},
-            noBuild: {heading: "Version " + latest + " isn't ready for this device",
-                      message: "It has no build for this device yet. You have version " + installed + ".",
+            checking: {heading: qsTr("Checking for updates"), message: qsTr("Asking GitHub for the latest release…"),
+                       buttons: [[qsTr("Cancel"), "close"]]},
+            upToDate: {heading: qsTr("PBookOrbit is up to date"),
+                       message: qsTr("You have the latest version, %1.").arg(installed),
+                       buttons: [[qsTr("OK"), "close"]]},
+            failed: {heading: qsTr("Couldn't check for updates"), message: updater.error, error: true,
+                     buttons: close.concat([[qsTr("Try again"), "check"]])},
+            noBuild: {heading: qsTr("Version %1 isn't ready for this device").arg(latest),
+                      message: qsTr("It has no build for this device yet. You have version %1.").arg(installed),
                       buttons: close.concat(changelog)},
             // Installing needs the launcher, otherwise it's the GitHub page
-            available: {heading: "Version " + latest + " is available",
-                        message: "You have version " + installed + "."
-                                 + (updater.canInstall ? "" : " Get the new one from its GitHub page."),
-                        buttons: close.concat(changelog, updater.canInstall ? [["Update", "install"]] : [])},
-            downloading: {heading: "Downloading version " + latest, buttons: [["Cancel", "close"]]},
-            installFailed: {heading: "Couldn't update", message: updater.error, error: true,
-                            buttons: close.concat([["Try again", "install"]])},
-            ready: {heading: "Version " + latest + " is ready",
-                    message: "Restart PBookOrbit to finish. Otherwise it updates the next time you open it.",
-                    buttons: [["Later", "close"], ["Restart now", "restart"]]},
-            restarting: {heading: "Restarting…", message: "PBookOrbit will open again in a moment.", buttons: []},
+            available: {heading: qsTr("Version %1 is available").arg(latest),
+                        message: qsTr("You have version %1.").arg(installed)
+                                 + (updater.canInstall ? "" : " " + qsTr("Get the new one from its GitHub page.")),
+                        buttons: close.concat(changelog, updater.canInstall ? [[qsTr("Update"), "install"]] : [])},
+            downloading: {heading: qsTr("Downloading version %1").arg(latest), buttons: [[qsTr("Cancel"), "close"]]},
+            installFailed: {heading: qsTr("Couldn't update"), message: updater.error, error: true,
+                            buttons: close.concat([[qsTr("Try again"), "install"]])},
+            ready: {heading: qsTr("Version %1 is ready").arg(latest),
+                    message: qsTr("Restart PBookOrbit to finish. Otherwise it updates the next time you open it."),
+                    buttons: [[qsTr("Later"), "close"], [qsTr("Restart now"), "restart"]]},
+            restarting: {heading: qsTr("Restarting…"), message: qsTr("PBookOrbit will open again in a moment."),
+                         buttons: []},
         }
         // Before the first check, and after one is cancelled, the dialog is hidden
         return views[step] ?? views.checking

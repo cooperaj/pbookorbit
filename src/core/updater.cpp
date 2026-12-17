@@ -182,14 +182,14 @@ void Updater::check()
     request.setTransferTimeout(30000);
     const auto failure = [](int status) {
         // GitHub allows 60 unauthenticated requests an hour per address
-        return status == 403 || status == 429 ? QString("GitHub is busy. Try again later.")
-               : status ? QString("GitHub couldn't list the releases (HTTP %1).").arg(status)
-                        : QString("Couldn't reach GitHub. Check your connection and try again.");
+        return status == 403 || status == 429 ? tr("GitHub is busy. Try again later.")
+               : status ? tr("GitHub couldn't list the releases (HTTP %1).").arg(status)
+                        : tr("Couldn't reach GitHub. Check your connection and try again.");
     };
     fetch(request, "failed", failure, [this](const QByteArray &body) {
         const QJsonDocument releases = QJsonDocument::fromJson(body);
         if (!releases.isArray()) {
-            finish("failed", "GitHub's list of releases couldn't be read.");
+            finish("failed", tr("GitHub's list of releases couldn't be read."));
             return;
         }
 
@@ -212,8 +212,8 @@ void Updater::install()
     m_error.clear();
     emit changed();
     if (m_choice.asset.sha256.isEmpty()) {
-        finish("installFailed", "GitHub gave no checksum for this release, so it can't be checked."
-                                " Get it from its GitHub page instead.");
+        finish("installFailed", tr("GitHub gave no checksum for this release, so it can't be checked."
+                                   " Get it from its GitHub page instead."));
         return;
     }
 
@@ -222,13 +222,13 @@ void Updater::install()
     request.setRawHeader("Accept", "application/octet-stream");
     request.setTransferTimeout(60000);
     const auto failure = [](int status) {
-        return status ? QString("GitHub couldn't send the update (HTTP %1).").arg(status)
-                      : QString("The download stopped. Check your connection and try again.");
+        return status ? tr("GitHub couldn't send the update (HTTP %1).").arg(status)
+                      : tr("The download stopped. Check your connection and try again.");
     };
     fetch(request, "installFailed", failure, [this](const QByteArray &archive) {
         if (archive.size() != m_choice.asset.size
                 || QCryptographicHash::hash(archive, QCryptographicHash::Sha256).toHex() != m_choice.asset.sha256.toLatin1()) {
-            finish("installFailed", "The download was damaged. Try again.");
+            finish("installFailed", tr("The download was damaged. Try again."));
             return;
         }
 
@@ -243,7 +243,7 @@ void Updater::fetch(const QNetworkRequest &request, const QString &failState,
                     const std::function<void(const QByteArray &body)> &done)
 {
     if (!network::ensure()) {
-        finish(failState, "There's no network connection. Connect to Wi-Fi and try again.");
+        finish(failState, tr("There's no network connection. Connect to Wi-Fi and try again."));
         return;
     }
 
@@ -279,7 +279,7 @@ QString Updater::unpack(const QByteArray &archive)
     static const QString BINARY = QStringLiteral("pbookorbit/pbookorbit");
     const QHash<QString, QByteArray> files = zip::read(archive, {LAUNCHER, BINARY});
     if (files.size() != 2)
-        return "The download isn't a PBookOrbit release.";
+        return tr("The download isn't a PBookOrbit release.");
 
     // Both run as programs
     const auto save = [](const QString &path, const QByteArray &bytes) {
@@ -290,7 +290,7 @@ QString Updater::unpack(const QByteArray &archive)
     };
     const QString updateDir = QFileInfo(m_launcher.update()).path();
     if (!QDir().mkpath(updateDir))
-        return "Can't create " + updateDir;
+        return tr("Can't create %1").arg(updateDir);
     QString problem = save(m_launcher.update(), files[BINARY]);
     if (problem.isEmpty())
         problem = save(m_launcher.script, files[LAUNCHER]);

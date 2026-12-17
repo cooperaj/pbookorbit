@@ -10,7 +10,7 @@ import QtQuick
 BookListPage {
     id: page
 
-    // "Author", "Series" or "Collection", and the name
+    // "Author", "Series" or "Collection", as shown, and the name
     property string kind
     property string name
     // In series order: each book under its number, with a number rail
@@ -28,8 +28,8 @@ BookListPage {
     // Until the first page says how many there are. No books says so.
     loading: bookOrbit.booksOf.total !== 0
     empty: true
-    emptyTitle: downloadedOnly ? "No downloaded books" : "No books found"
+    emptyTitle: downloadedOnly ? qsTr("No downloaded books") : qsTr("No books found")
     emptyText: !downloadedOnly ? ""
-               : bookOrbit.session.online ? "Turn off Downloaded only to see them all." : offlineText()
+               : bookOrbit.session.online ? qsTr("Turn off Downloaded only to see them all.") : offlineText()
     onRowsWanted: (first, last) => bookOrbit.booksOf.load(first, last)
 }

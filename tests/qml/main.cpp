@@ -29,6 +29,7 @@
 #include "ui/invertedimageprovider.h"
 #include "ui/launchertile.h"
 #include "ui/themeimageprovider.h"
+#include "ui/translations.h"
 
 // The app's real objects, made afresh by reset() in a new temporary folder, which is also
 // the working directory. On the PC build inkview's paths are relative, so the database,
@@ -123,6 +124,7 @@ public:
     //   firmware: the firmware's version, e.g. "U700k3.6.10.2359"; none by default
     //   noLauncher: the app wasn't started by its launcher script, so it can't install
     //               updates. Otherwise the launcher is applications/pbookorbit.app.
+    //   language: the device's language, e.g. "de"; English by default
     //   opened: when the system's reader last opened book files there, or its player last
     //           played audiobook files, by name, e.g. {"dune.epub": "2026-11-14T10:00:00Z"},
     //           in the system's library and audiobook databases. Without it there are none.
@@ -144,6 +146,8 @@ private:
         auto objects = std::make_unique<Objects>();
         objects->dir = std::move(dir);
         QDir::setCurrent(objects->dir->path());
+        // Before the objects, which make texts as they start, and the QML the test loads next
+        translations::use(options.value("language", "en").toString());
         objects->database = std::make_unique<Database>(objects->dir->filePath("pbookorbit.db"));
         for (auto it = settings.begin(); it != settings.end(); ++it)
             objects->database->setText(it.key(), it.value().toString());

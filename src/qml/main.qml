@@ -143,10 +143,10 @@ Window {
     ListQuery {
         id: libraryQuery
         sorts: [
-            { name: "Date added", field: "addedAt", descending: true },
-            { name: "Title", field: "title", descending: false },
-            { name: "Author", field: "author", descending: false },
-            { name: "Recently read", field: "lastReadAt", descending: true }
+            { name: qsTr("Date added"), field: "addedAt", descending: true },
+            { name: qsTr("Title"), field: "title", descending: false },
+            { name: qsTr("Author"), field: "author", descending: false },
+            { name: qsTr("Recently read"), field: "lastReadAt", descending: true }
         ]
         sortIndex: 1   // Title, matching bookOrbit's default
         // The session's, kept until signing out
@@ -160,8 +160,8 @@ Window {
     ListQuery {
         id: collectionsQuery
         sorts: [
-            { name: "Name", field: "name", descending: false },
-            { name: "Book count", field: "bookCount", descending: true }
+            { name: qsTr("Name"), field: "name", descending: false },
+            { name: qsTr("Book count"), field: "bookCount", descending: true }
         ]
         hasContentType: false
         onApplied: bookOrbit.collections.setSort(sortField, descending())
@@ -171,10 +171,10 @@ Window {
     ListQuery {
         id: seriesQuery
         sorts: [
-            { name: "Name", field: "name", descending: false },
-            { name: "Book count", field: "bookCount", descending: true },
-            { name: "Recently added", field: "lastAddedAt", descending: true },
-            { name: "Read progress", field: "readProgress", descending: true }
+            { name: qsTr("Name"), field: "name", descending: false },
+            { name: qsTr("Book count"), field: "bookCount", descending: true },
+            { name: qsTr("Recently added"), field: "lastAddedAt", descending: true },
+            { name: qsTr("Read progress"), field: "readProgress", descending: true }
         ]
         hasLibraries: true
         allLibraries: true
@@ -187,10 +187,10 @@ Window {
     ListQuery {
         id: authorsQuery
         sorts: [
-            { name: "Name", field: "name", descending: false },
-            { name: "Sort name", field: "sortName", descending: false },
-            { name: "Book count", field: "bookCount", descending: true },
-            { name: "Recently added", field: "lastAddedAt", descending: true }
+            { name: qsTr("Name"), field: "name", descending: false },
+            { name: qsTr("Sort name"), field: "sortName", descending: false },
+            { name: qsTr("Book count"), field: "bookCount", descending: true },
+            { name: qsTr("Recently added"), field: "lastAddedAt", descending: true }
         ]
         hasLibraries: true
         allLibraries: true
@@ -267,8 +267,10 @@ Window {
     }
     // libraryId is the library whose books to show, or -1 for every library's
     function showBooksOf(field, values, title, libraryId) {
-        booksOfPage.kind = field === "series" ? "Series" : field === "collection" ? "Collection"
-                           : values.length > 1 ? "Authors" : "Author"
+        booksOfPage.kind = field === "series" ? qsTr("Series", "a series' books, in the toolbar")
+                           : field === "collection" ? qsTr("Collection")
+                           : values.length > 1 ? qsTr("Authors", "several authors' books, in the toolbar")
+                           : qsTr("Author", "an author's books, in the toolbar")
         booksOfPage.name = title || values.join(", ")
         booksOfField = field
         booksOfValues = values
@@ -324,7 +326,7 @@ Window {
     // A series' books: series order first, then the library's sorts
     ListQuery {
         id: seriesBooksQuery
-        sorts: [{ name: "Series order", field: "seriesIndex", descending: false }].concat(libraryQuery.sorts)
+        sorts: [{ name: qsTr("Series order"), field: "seriesIndex", descending: false }].concat(libraryQuery.sorts)
         hasLibraries: true
         allLibraries: true
         libraryId: root.booksOfLibraryId
@@ -509,10 +511,17 @@ Window {
         // books says so.
         loading: bookOrbit.session.busy
         empty: bookOrbit.library.total === 0
-        emptyTitle: "No " + libraryQuery.listedNoun
+        emptyTitle: ({
+            "books": qsTr("No books"),
+            "ebooks": qsTr("No ebooks"),
+            "audiobooks": qsTr("No audiobooks"),
+            "downloaded books": qsTr("No downloaded books"),
+            "downloaded ebooks": qsTr("No downloaded ebooks"),
+            "downloaded audiobooks": qsTr("No downloaded audiobooks"),
+        })[libraryQuery.listedNoun]
         emptyText: !bookOrbit.session.online ? offlineText()
-                   : libraryQuery.downloadedOnly ? "Books you download show here, and can be read offline."
-                   : "Books in your BookOrbit library show here."
+                   : libraryQuery.downloadedOnly ? qsTr("Books you download show here, and can be read offline.")
+                   : qsTr("Books in your BookOrbit library show here.")
         onRowsWanted: (first, last) => bookOrbit.library.load(first, last)
         onBookClicked: (book) => root.openBook(book)
         onBookHeld: (row) => bookMenu.open(row)
@@ -523,9 +532,9 @@ Window {
         objectName: "collectionsPage"
         visible: bookOrbit.session.signedIn && root.showingCollections
         groups: bookOrbit.collections
-        emptyTitle: "No collections"
-        emptyText: bookOrbit.session.online ? "Collections you make in BookOrbit show here."
-                                    : offlineText("collections containing downloaded books")
+        emptyTitle: qsTr("No collections")
+        emptyText: bookOrbit.session.online ? qsTr("Collections you make in BookOrbit show here.")
+                                            : offlineText("collections")
         anchors.top: header.bottom
         anchors.bottom: footer.top
         anchors.left: parent.left
@@ -545,9 +554,8 @@ Window {
         objectName: "seriesPage"
         visible: bookOrbit.session.signedIn && root.showingSeries
         groups: bookOrbit.series
-        noun: "series"
-        unfilteredText: "Series show here once books in the library belong to one."
-        offlineGroups: "series with downloaded books"
+        kind: "series"
+        unfilteredText: qsTr("Series show here once books in the library belong to one.")
         anchors.top: header.bottom
         anchors.bottom: footer.top
         anchors.left: parent.left
@@ -566,10 +574,8 @@ Window {
         objectName: "authorsPage"
         visible: bookOrbit.session.signedIn && root.showingAuthors
         groups: bookOrbit.authors
-        noun: "author"
-        pluralNoun: "authors"
-        unfilteredText: "Authors show here once the library has books."
-        offlineGroups: "authors of downloaded books"
+        kind: "authors"
+        unfilteredText: qsTr("Authors show here once the library has books.")
         anchors.top: header.bottom
         anchors.bottom: footer.top
         anchors.left: parent.left
@@ -593,10 +599,10 @@ Window {
         anchors.right: parent.right
         // BookOrbit's views
         tabs: [
-            { label: "Library", image: "qrc:/icons/library.bmp" },
-            { label: "Collections", icon: "e3_filter_bookshelf" },
-            { label: "Series", icon: "e3_filter_seria_bold" },
-            { label: "Authors", icon: "e3_filter_author" }
+            { name: "Library", label: qsTr("Library"), image: "qrc:/icons/library.bmp" },
+            { name: "Collections", label: qsTr("Collections"), icon: "e3_filter_bookshelf" },
+            { name: "Series", label: qsTr("Series"), icon: "e3_filter_seria_bold" },
+            { name: "Authors", label: qsTr("Authors"), icon: "e3_filter_author" }
         ]
         onTabClicked: (index) => {
             // Tapping the current tab again scrolls its list to the top
@@ -645,7 +651,7 @@ Window {
         MenuHeading {
             objectName: "libraries heading"
             visible: root.activeQuery.libraryOptions.length > 0
-            text: "Libraries"
+            text: qsTr("Libraries")
         }
         Repeater {
             model: root.activeQuery.libraryOptions
@@ -665,15 +671,17 @@ Window {
         // Either or both, so the menu stays open
         MenuHeading {
             visible: root.activeQuery.hasContentType
-            text: "Content type"
+            text: qsTr("Content type")
         }
         Repeater {
-            model: root.activeQuery.hasContentType ? [["ebook", "Ebooks", root.activeQuery.ebooks],
-                                                      ["audiobook", "Audiobooks", root.activeQuery.audiobooks]] : []
+            // The kind, its name, whether it's ticked, and its object name for the tests
+            model: root.activeQuery.hasContentType
+                   ? [["ebook", qsTr("Ebooks"), root.activeQuery.ebooks, "Ebooks"],
+                      ["audiobook", qsTr("Audiobooks"), root.activeQuery.audiobooks, "Audiobooks"]] : []
             OptionMenuItem {
                 required property var modelData
                 required property int index
-                objectName: modelData[1]
+                objectName: modelData[3]
                 text: modelData[1]
                 checkbox: true
                 checked: modelData[2]
@@ -687,7 +695,7 @@ Window {
         SwitchMenuItem {
             objectName: "downloadedOnly"
             visible: root.activeQuery.hasContentType
-            text: "Downloaded only"
+            text: qsTr("Downloaded only")
             checked: root.activeQuery.downloadedOnly
             // Always on offline
             enabled: bookOrbit.session.online
@@ -704,7 +712,7 @@ Window {
         joinedCorner: "topRight"
         sidePadding: 0
 
-        MenuHeading { text: "Sort by" }
+        MenuHeading { text: qsTr("Sort by") }
         Repeater {
             model: root.activeQuery.sortOptions
             OptionMenuItem {
@@ -745,7 +753,7 @@ Window {
         PopupMenuItem {
             objectName: "reconnect"
             visible: bookOrbit.session.signedIn && !bookOrbit.session.online
-            text: "Reconnect"
+            text: qsTr("Reconnect")
             onClicked: {
                 menu.visible = false
                 bookOrbit.session.goOnline()
@@ -755,7 +763,7 @@ Window {
         PopupMenuItem {
             objectName: "findBooks"
             visible: bookOrbit.session.signedIn && bookOrbit.session.online
-            text: "Find books on this device"
+            text: qsTr("Find books on this device")
             onClicked: {
                 menu.visible = false
                 findBooksDialog.search()
@@ -764,7 +772,7 @@ Window {
         // Signed out too, in case an update is what signing in needs
         PopupMenuItem {
             objectName: "checkForUpdates"
-            text: "Check for updates"
+            text: qsTr("Check for updates")
             onClicked: {
                 menu.visible = false
                 updateDialog.check()
@@ -773,7 +781,7 @@ Window {
         PopupMenuItem {
             objectName: "signOut"
             visible: bookOrbit.session.signedIn
-            text: "Sign out"
+            text: qsTr("Sign out")
             onClicked: {
                 menu.visible = false
                 root.closePages()
@@ -898,9 +906,10 @@ Window {
         }
 
         icon: failed ? "icon_error" : "icon_question"
-        buttons: failed ? [["Close", "no"]]
-                 : kinds.length > 1 ? [["Cancel", "no"]].concat(kinds.map(k => [k, k]))
-                 : [["No", "no"], ["Yes", onlyKind !== "" ? onlyKind : "all"]]
+        buttons: failed ? [[qsTr("Close"), "no"]]
+                 : kinds.length > 1 ? [[qsTr("Cancel"), "no"]].concat(kinds.map(k => [k === "ebook" ? qsTr("ebook")
+                                                                                                 : qsTr("audiobook"), k]))
+                 : [[qsTr("No"), "no"], [qsTr("Yes"), onlyKind !== "" ? onlyKind : "all"]]
         onPressed: (action) => {
             if (action !== "no") {
                 let deleted = true
@@ -913,12 +922,13 @@ Window {
             }
             visible = false
         }
-        message: failed
-                 ? "Couldn't delete " + (book.title || "") + " from your device."
-                 : kinds.length > 1
-                 ? "Delete the " + kinds.join(" or the ") + " of " + (book.title || "") + " from your device?"
-                 : "Are you sure you want to delete " + (onlyKind !== "" ? "the " + onlyKind + " of " : "")
-                   + (book.title || "") + " from your device?"
+        // Both kinds are always the ebook, then the audiobook
+        message: (failed ? qsTr("Couldn't delete %1 from your device.")
+                  : kinds.length > 1 ? qsTr("Delete the ebook or the audiobook of %1 from your device?")
+                  : onlyKind === "ebook" ? qsTr("Are you sure you want to delete the ebook of %1 from your device?")
+                  : onlyKind === "audiobook"
+                  ? qsTr("Are you sure you want to delete the audiobook of %1 from your device?")
+                  : qsTr("Are you sure you want to delete %1 from your device?")).arg(book.title || "")
     }
 
     // Above everything, including the search page
@@ -946,12 +956,12 @@ Window {
         id: diagnosticsDialog
         anchors.fill: parent
         icon: "icon_information"
-        buttons: [["Close", "close"]]
+        buttons: [[qsTr("Close"), "close"]]
         onPressed: visible = false
-        heading: diagnostics.enabled ? "Diagnostics logging is on" : "Diagnostics logging is off"
+        heading: diagnostics.enabled ? qsTr("Diagnostics logging is on") : qsTr("Diagnostics logging is off")
         message: diagnostics.enabled
-                 ? "Details for bug reports are written to pbookorbit.log on your device's storage."
-                 : "Only startup details and errors are written to pbookorbit.log."
+                 ? qsTr("Details for bug reports are written to pbookorbit.log on your device's storage.")
+                 : qsTr("Only startup details and errors are written to pbookorbit.log.")
     }
     // On first run, the app adds its tile to the applications screen. It only appears after
     // a restart.
@@ -962,7 +972,7 @@ Window {
         property bool restarting: false
         visible: launcherTile.added
         icon: "icon_information"
-        buttons: restarting ? [] : [["Later", "close"], ["Restart now", "restart"]]
+        buttons: restarting ? [] : [[qsTr("Later"), "close"], [qsTr("Restart now"), "restart"]]
         onPressed: (action) => {
             if (action === "restart") {
                 restarting = true
@@ -978,11 +988,10 @@ Window {
             onTriggered: launcherTile.restartDevice()
         }
 
-        heading: restarting ? "Restarting…" : "Added to your applications"
+        heading: restarting ? qsTr("Restarting…") : qsTr("Added to your applications")
         message: restarting
-                 ? "Your device is restarting. This can take a minute."
-                 : "PBookOrbit now has its own name and icon in your applications."
-                   + " Restart your device to see them."
+                 ? qsTr("Your device is restarting. This can take a minute.")
+                 : qsTr("PBookOrbit now has its own name and icon in your applications. Restart your device to see them.")
     }
     // After the first sign-in, offer to find books already on the device, if there are any.
     // Only once; after that it's in the menu.
