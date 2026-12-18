@@ -321,4 +321,53 @@ AppTestCase {
         verify(!actions.visible, "the menu closes")
         expectOpenedInReader("/Books/Dune.epub", "eink-reader.app")
     }
+
+    // Other editions BookOrbit links to Dune: the main one first, then ebooks before
+    // audiobooks, each labelled by its edition name, an audiobook's narrator, or publisher
+    // and year
+    function test_otherEditionsAreListed() {
+        openMenuLibrary()
+        fakeServer.respond("GET", "/api/v1/books/1", 200, "books/dune-editions-details.json")
+
+        const info = openInfo("Dune")
+
+        tryVerify(() => find("editionsHeading", info).visible, 5000, "Other editions shows")
+        compare(info.editions.map(e => e.label + ": " + e.formats.join()),
+                ["50th Anniversary: epub", "Ace · 1990: pdf", "Scott Brick: m4b"])
+        compare(field(info, "edition Scott Brick"), "M4B")
+    }
+
+    // Tapping one shows its own page, from its details
+    function test_tappingAnEditionShowsItsPage() {
+        openMenuLibrary()
+        fakeServer.respond("GET", "/api/v1/books/1", 200, "books/dune-editions-details.json")
+        fakeServer.respond("GET", "/api/v1/books/40", 200, "books/dune-audiobook-details.json")
+        const info = openInfo("Dune")
+        tryVerify(() => find("editionsHeading", info).visible, 5000, "Other editions shows")
+
+        const edition = find("edition Scott Brick", info)
+        const content = find("content", info)
+        content.contentY = Math.min(edition.mapToItem(content.contentItem, 0, 0).y,
+                                    Math.max(0, content.contentHeight - content.height))
+        mouseClick(edition)
+
+        tryVerify(() => info.book.id === 40, 5000, "the audiobook edition's page shows")
+        compare(field(info, "authorField"), "Frank Herbert")
+        compare(cell(info, "fileCells", "Format"), "M4B")
+        // Its own other edition, the ebook it was opened from
+        tryVerify(() => info.editions.length === 1, 5000, "its own editions")
+        compare(info.editions[0].label, "Chilton Books · 1965")
+        verify(find("download", chooseAction(info)).visible, "it can be downloaded")
+    }
+
+    // A book that isn't linked has none
+    function test_aBookWithoutOtherEditionsShowsNone() {
+        openMenuLibrary()
+
+        const info = openInfo("Dune")
+
+        tryVerify(() => field(info, "publisherField") === "Chilton Books", 5000, "the details load")
+        verify(!find("editionsHeading", info).visible)
+        compare(info.editions, [])
+    }
 }
