@@ -279,7 +279,7 @@ at startup and there's no QML disk cache to manage. Checked in the emulator (Oct
 source and wrote 38.
 
 **The units only work on the exact Qt they were built for**: their header records the
-SDK sysroot's Qt (6.8.2 for 6.10, 6.10.3 for the RK3566-6.11 build releases use and for
+SDK sysroot's Qt (6.8.2 for 6.10, 6.10.3 for the June RK3566-6.11 SDK and for
 6.12), and the engine rejects them on any other version, silently compiling from source on
 every launch instead. The app uses the firmware's Qt, so the log's "Qt 6.8.2, QML compiled
 for 6.8.2" line (after "started") says whether they match; it ends "mismatch, compiling QML
@@ -371,4 +371,6 @@ it's untouched.
 
 **Qt version.** The firmware has Qt 6.10.3. The RK3566-6.11 SDK on GitHub (February 2026)
 has 6.8.2, so its compiled QML would be ignored (see Compiled QML); PocketBook's June 2026
-build of the same SDK has 6.10.3 and is the one releases use, so `qtquickcompiler` stays.
+build of the same SDK has 6.10.3 and was used for upstream releases. This project's
+[SDK list](sdks.conf) pins the GitHub archive. Verify the actual runtime and build
+versions on hardware before evaluating startup performance.

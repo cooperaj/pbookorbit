@@ -5,7 +5,7 @@
 # pbookorbit.app, and the app, pbookorbit/pbookorbit (see LauncherFiles). Run by make release,
 # with PB set to the kit's pb and SERVER to prefill the sign-in server, if any.
 #
-#   scripts/release.sh B288-6.10 B300-6.10
+#   PB_SDKS_CONF="$PWD/sdks.conf" PB=kit/pb.sh scripts/release.sh B288-6.12 B300-6.12
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -41,8 +41,7 @@ struct Choice {
 // sdk (e.g. "B300-6.10") on firmware (e.g. "6.11"; empty if unknown, taken as the SDK's).
 // Drafts are skipped, and so are pre-releases once installed is 1.0 or later. A release's
 // file must be for the same chip (B300) and the newest firmware no newer than the
-// device's: B288 and B300 devices have 6.11 firmware but only 6.10 SDKs, so they keep
-// taking 6.10 builds until a 6.11 one is released.
+// device's. Given builds for 6.10 and 6.12, firmware 6.11 takes 6.10.
 Choice choose(const QJsonArray &releases, const QString &installed, const QString &sdk,
               const QString &firmware);
 

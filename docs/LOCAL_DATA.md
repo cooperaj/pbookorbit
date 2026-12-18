@@ -107,8 +107,8 @@ by title.
 The dates come from the firmware's library database,
 `/mnt/ext1/system/explorer-3/explorer-3.db`, and the player's,
 `/mnt/ext1/system/config/audiobooks/audiobooks.db`. Both are read only, and only on
-firmware whose schemas have been checked: 6.10 and 6.11, by `GetSoftwareVersion()` (see
-`src/core/systemlibrary.h`). Either database is used if the other can't be read. With
+firmware 6.10 and 6.11 as reported by `GetSoftwareVersion()`. On 6.11 the
+`files.storageid` column still needs [device confirmation](tickets/device.md#dev-02-check-the-library-databases-on-firmware-611-and-612). Either database is used if the other can't be read. With
 neither, or on other firmware, the sort is by title with no sections.
 
 The firmware version is in the log at startup. NOTES.md has the schemas.

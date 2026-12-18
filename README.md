@@ -46,12 +46,14 @@ one of the device's built-in apps rather than a port of something else.
 
 ## Installation
 
-So far it has been tested on an Era Color running firmware 6.10, and an earlier
-contributor's build ran on an InkPad One (PB1030) with firmware 6.11. Builds are for firmware
-6.10, and 6.11 on the InkPad One. It may work on other 6.10 devices. Your BookOrbit account will need permission to download books.
+Device testing covers the Era Color on firmware 6.10. A contributor ran an
+earlier build on an InkPad One (PB1030) with firmware 6.11. Your BookOrbit
+account needs permission to download books.
 
-1. Download the zip for your device from a release: `RK3566` for the InkPad One, `B300` for
-   the Era Color and InkPad Color 2, `B288` for the others. Or build it yourself (see below).
+1. Choose the release ZIP for your device or build it yourself (see below).
+   The InkPad One uses `RK3566-6.11`. The Era Color, InkPad Color 2 and
+   InkPad Color 3 (PB743K3) use `B300`. For B288 and B300 devices, choose
+   the 6.12 build for firmware 6.12 and the 6.10 build for firmware 6.10 or 6.11.
 2. Plug the PocketBook into your computer and unzip it into the device's `applications`
    folder. That gives `applications/pbookorbit.app` and `applications/pbookorbit/`.
 3. Eject it, go to Applications and open `pbookorbit`.
@@ -87,10 +89,20 @@ make run-offline   # the same, with no network
 make arm      # build for the device, into build/pbookorbit/<sdk>/arm/pbookorbit.app
 ```
 
-The kit lives in `kit/` as a submodule. See its README for picking an SDK (use
-`kit/pb.sh use B300-6.10` for the Era Color and other B300 devices), making the emulator
-match your device, and driving the app headless with `kit/pb.sh drive . <script>`. `make
-test` runs the tests in `tests/`. Set `PBOOKORBIT_DB=<file>` to point the app at a
+Make defaults to `B288-6.12`. For the Era Color, InkPad Color 2 or InkPad Color 3
+on firmware 6.12, run
+`make setup PB_SDK=B300-6.12` and `make arm PB_SDK=B300-6.12`.
+See [the developer guide](docs/README.md#build-and-test) for other SDKs.
+
+See `kit/README.md` for matching the emulator to your device and writing a headless
+script. To run your script from the project root, pass the project's SDK list and
+the SDK you set up to the kit directly. For example, with the default SDK, run
+
+```sh
+PB_SDKS_CONF="$PWD/sdks.conf" PB_SDK=B288-6.12 kit/pb.sh drive . ./my-script.sh
+```
+
+`make test` runs the tests in `tests/`. Set `PBOOKORBIT_DB=<file>` to point the app at a
 different database, which keeps tests away from your own sign-in; for `make run`, pass it
 through the kit as `PB_ENV="PBOOKORBIT_DB=<file>"`.
 

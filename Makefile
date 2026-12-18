@@ -3,6 +3,9 @@
 PB_KIT ?= kit
 PB := $(if $(wildcard $(PB_KIT)/pb.sh),$(PB_KIT)/pb.sh,pb)
 
+export PB_SDKS_CONF ?= $(CURDIR)/sdks.conf
+export PB_SDK ?= B288-6.12
+
 .PHONY: setup run run-offline pc arm release test test-map translations shell clean icons
 
 # Fetch the kit, its SDK and the container image
@@ -27,8 +30,8 @@ pc:
 arm:
 	$(PB) arm .
 
-# The SDKs a release has a file for. RK3566-6.11 is the InkPad One (PB1030).
-RELEASE_SDKS ?= B288-6.10 B300-6.10 RK3566-6.11
+# RK3566-6.11 targets the InkPad One (PB1030).
+RELEASE_SDKS ?= B288-6.12 B300-6.12 B288-6.10 B300-6.10 RK3566-6.11
 
 # A release's files, a zip per SDK in build/release: see scripts/release.sh.
 # SERVER=books.example.com prefills the sign-in server, for builds handed to users of that

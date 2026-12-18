@@ -119,6 +119,8 @@ TestCase {
         type("serverField", server)
         type("usernameField", username)
         type("passwordField", password)
+        // The form can reappear while the previous sign-out is still in flight.
+        tryCompare(find("signInButton"), "enabled", true, 5000)
         tap("signInButton")
     }
 }

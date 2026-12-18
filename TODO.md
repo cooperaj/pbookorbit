@@ -1,113 +1,143 @@
 # To do
 
-- Larger text sizes: toolbars, the sub-toolbar, menu rows and buttons keep their height and
-  cut their labels short, as the system apps do, so at 2x the library filter reads
-  "ADAM'S …" and the title "POCKETBOOK × B…". Try letting them grow with their text
-  instead, and see whether the lists stay usable with fewer rows to a page.
-- Offline collections only know the books of collections looked up while online (see
-  `group_details` in docs/LOCAL_DATA.md), so a collection never scrolled to online won't
-  list its downloaded books offline.
-- Jump rail: dragging along it, and jumping by date for the date sorts (the jump-buckets
-  endpoint returns days or months for those).
-- Jump rail: letters outside A–Z. BookOrbit's jump buckets fold accented Latin letters into
-  A–Z but keep other scripts' first letters (Cyrillic, Greek; each CJK character is its own
-  bucket), with no per-language alphabet (`letterJumpBucketExpr` in its
-  `server/src/modules/book/jump-bucket-expr.ts`). The rail drops these: `letterEntries()`
-  in `JumpRail.qml` only maps # and A–Z, and `letterSection()` puts anything else under #.
-  Add an alphabet when the library has titles in it, first when the system language uses
-  it, and compress the less relevant one with dots as series numbers do. CJK needs reading
-  data BookOrbit doesn't have.
-- Test data for reading status: the `app` test account has no reading progress or
-  statuses, so "Completed" and "N% read" can't be seen in the emulator. Add a mock, e.g. an
-  environment variable that makes `PagedBookList::decorateBook()` give books sample progress and statuses.
-- Confirm the system library's schema on a 6.11 device: `files.storageid` is the one column
-  the app reads that no 6.11 source shows (see NOTES.md, The system's library database).
-- Find books: review unsure matches in a list. Since any title match is now offered, a
-  device with many books can have dozens, and the dialog lists four and adds them all or
-  none. Give them a page of their own, a row per file with the book it looks like, to
-  accept or reject each (and all at once).
-- Find books: offer it again after signing in to a different server. The offer is only
-  made once per device (the `findBooksOffered` flag), so a second server's library is
-  never offered, though "Find books on this device" in the menu still works.
-- Read each book file's own metadata (title, authors, series, identifiers; EPUB's OPF,
-  MOBI's EXTH), so Find books can match files whose name and hash no longer match the
-  server's copy, and offline pages can show details nothing saved. Check first what the
-  firmware offers for this rather than unzipping by hand.
-- Quitting with the home button in the emulator sometimes crashes (segfault, exit 139,
-  right after the emulator prints `hw_close`; the log stops without its usual shutdown
-  lines). Seen a few times on 28 October 2026, at least once offline. Headless runs that
-  quit with the home button or close the window exit cleanly, so it hasn't been
-  reproduced. Next time, get a backtrace (run under gdb in `kit/pb.sh shell .`, or enable
-  core dumps in the container). Seen again on 20 November 2026 going back from an author's
-  books (`hw_close`, then the emulator closed). Home on the main header is where the back
-  button is on the pages over it, so a quick extra back tap can quit the app without
-  meaning to: consider ignoring Home for a second after a page closes.
-- Check on the device that downloaded books show in the system library without a reboot
-  (the app asks the scanner to scan; see NOTES.md for what else could be done).
-- Books with an ebook and an audiobook: once one version is downloaded, a tap opens it;
-  add a way to get or open the other version.
-- Book menu: the system's menu also has Mark as read, Add to collection, Add to Favorites,
-  Select and Open with; the Book info page has a favourite heart and CHOOSE ACTION.
-- Deleting a book asks the scanner to scan again: check on the device that the book also
-  leaves the system library. KOReader's `.sdr` folder beside the book is left in place.
-- Home screen tile: check it in night mode (the icons are black on white). Other devices
-  will want other icon sizes (106x64 on a PB629).
-- Check the log's "Qt ..., QML compiled for ..." line on the device: if the firmware's Qt
-  isn't 6.8.2 the compiled QML is ignored and compiled on every launch (see NOTES.md,
-  Compiled QML).
-- Compiled QML: most bindings run as bytecode, not C++ (NOTES.md has why). Time how long
-  the first book list takes to fill on the device; if it's slow, start with `BookRow` and
-  `GroupRow` (typed functions, required properties, then typed units and singletons).
-- Firmware 6.11 on B288/B300 devices (Era, Verse Pro, InkPad 4 and others since October
-  2026; there is no 6.11 SDK for them, so they run the 6.10 build): check the app starts.
-  The launcher sets `GLIBC_TUNABLES=...glibc.rtld.execstack=2`, KOReader's workaround for
-  "firmware 6.11.1480 rejecting executable-stack system libraries" (koreader/koreader#15720),
-  as the 6.10 SDK's `libinkview` and `libhwconfig` are marked executable-stack.
-- InkPad One (PB1030, RK3566, firmware 6.11): confirm the RK3566-6.11 release runs on one
-  (only a contributor's own build has so far), and whether the launcher needs all three
-  `/ebrmain` paths (see Rockchip RK3566 in NOTES.md).
-- Search: test what a failed search shows. If it hides the error (it likely says "No books
-  found"), make it say "Something went wrong" like the other lists.
-- Server errors: revisit the messages and how they show. The line above a list (library,
-  books-of, the tabs) is messy and incomplete: raw text such as "Internal server error
-  (HTTP 500)" squeezed between the sub-toolbar and the rows. Consider an icon in the
-  header's title instead, like the offline one, that opens the details.
-- Sort names: the Series and Authors tabs call their newest-first sort "Recently added"
-  (`lastAddedAt`, when their latest book was added), while the library calls its own
-  "Date added" (`addedAt`). They're much the same thing, so pick one name for both.
-- Test the author info page picking up an author's formats and series when they arrive
-  after the list (its `Connections` on `bookOrbit.authors`). Nothing covers it: splitting
-  that `Connections` in the client refactor only showed up as a QML warning.
-- Opening a downloaded book: if BookOrbit's file has changed since it was downloaded,
-  offer the new copy first ("A newer copy is in BookOrbit. Download it? Your place and
-  highlights may move."), and otherwise open the book as now. KOReader's BookOrbit plugin
-  matches a book by its file's partial MD5; a copy whose bytes differ from the library
-  file (`positionCompatible` false in its match) only syncs progress as a percentage, and
-  its highlights and bookmarks don't sync until it's downloaded again. Found on the Era
-  Color in November 2026: Mort, Equal Rites and Babylon's Ashes, copied on in September,
-  no longer match their library files, while a book downloaded by PBookOrbit (Sourcery)
-  matches exactly. Check what the API gives to compare against (a file hash, size or
-  modified time on `books/files`), and keep the replace safe: download beside the old file
-  and swap only when complete.
-- Older BookOrbit servers: decide how the app copes with one that lacks newer API parts
-  before relying on any of the items below. `GET /app-info` lists the server's `version`
-  and `features` (see docs/BOOKORBIT_API.md); the options are checking
-  those, falling back to today's behaviour, or a minimum server version. Not urgent while
-  PBookOrbit has no stable release.
-- Linked editions (`book-links`, BookOrbit 3.7): BookOrbit can link a book's editions,
-  ebooks and audiobooks included, into one work. Use the links (`linked` on list items,
-  `linkedBooks` on a book) to group a book's versions instead of guessing from title and
-  first author (`companionKey()` in `src/core/bookrecords.cpp`), and count with
-  `workCount`. Ties in with getting or opening a book's other version, above.
-- Series units (BookOrbit 3.11): a series book can be a volume, chapter or issue
-  (`seriesUnit`, run in `seriesVolumeIndex`). The Series order sections label by
-  `seriesIndex` alone, so a manga series with "Vol. 1" and "Ch. 1" shows two "1"
-  sections, and the offline sort in `PagedBookList::sortKey()` ignores units and puts
-  specials with the volumes where the server puts them last.
-- Hidden libraries (BookOrbit 3.9): users can hide libraries from Series. The
-  all-libraries `/series` list leaves them out, but a series' books come from
-  `/books/query`, which doesn't, so a series in a shown and a hidden library lists books
-  from both where the web shows only the shown library's.
-- Series and author cover versions (in BookOrbit after 3.12): `coverVersionByBookId` on
-  series and `coverVersion` on authors. Once released, take series cover versions from
-  them rather than the series' books (formats still need the lookup).
+## Device checks
+
+- [ ] [DEV-01] **Startup and updates.** Test the B288 and B300 builds on hardware.
+  On firmware 6.11, launch the 6.10 build and check the launcher's
+  `glibc.rtld.execstack=2` workaround for executable-stack libraries.
+  On firmware 6.12, test the 6.12 build, including the InkPad Color 3 (B300).
+  Verify that the [launcher](src/launcher.sh) applies an update and rolls back
+  after an early startup failure.
+- [ ] [DEV-02] **System library database.** Confirm `files.storageid` on a
+  6.11 device. Both 6.10 and 6.11 are enabled in [systemlibrary.cpp](src/core/systemlibrary.cpp).
+  Inspect both databases on 6.12 read-only before enabling that release.
+- [ ] [DEV-03] **Library scans.** Download a book and leave it unopened. Confirm it
+  appears in the system library without a reboot, then delete it in PBookOrbit
+  and confirm it disappears while KOReader's `.sdr` folder stays intact.
+  Look for `library scan finished` in the trace log (`EVT_SCANSTOPPED`).
+  The earlier Era Color test also opened the book, which may have triggered indexing.
+  See [scanner observations](NOTES.md#getting-downloaded-books-into-the-system-library).
+- [ ] [DEV-04] **Home screen tile.** Check contrast in night mode and icon dimensions
+  across models, including 106 × 64 on the PB629.
+- [ ] [DEV-05] **QML startup.** Compare the runtime and build versions in the
+  “Qt …, QML compiled for …” log line. The B288 and B300 SDKs use Qt 6.8.2
+  for 6.10 and Qt 6.10.3 for 6.12. A mismatch prevents use of the compiled QML.
+  Time the first book list on the device. If it is slow, profile `BookRow` and
+  `GroupRow` before changing bindings. See [Compiled QML](NOTES.md#compiled-qml).
+
+## InkPad One (PB1030)
+
+- [ ] [DEV-06] Verify the armhf build on the PB1030 and test which of the
+  launcher's three `/ebrmain` paths the device requires.
+- [ ] [DEV-07] Compare the actual SDK and firmware Qt versions on the device.
+- [ ] [DEV-08] Confirm that the packaged `RK3566-6.11` release launches,
+  restarts and selects the right update. Only a contributor's earlier build
+  has been confirmed on hardware.
+
+## Library and navigation
+
+- [ ] [LIB-01] **Offline collections.** Show downloaded books even in collections the
+  user never scrolled to online. Currently only collections looked up online
+  have membership data in `collection_books`. Test again after an offline restart.
+- [ ] [LIB-02] **Search failures.** Pass `bookOrbit.search.error` to the results list in
+  [SearchPage.qml](src/qml/SearchPage.qml). Add a failed request to
+  [tst_search.qml](tests/qml/app/tst_search.qml) and distinguish “Something
+  went wrong” from a successful search with no results.
+- [ ] [LIB-03] **Errors above populated lists.** Keep rows readable when a refresh
+  fails. Consider a header icon that opens the full server error instead of
+  squeezing raw HTTP messages under the toolbar.
+- [ ] [LIB-04] **Large text.** Try growing toolbars, menu rows and buttons with their
+  labels. At 2×, check that titles and filters remain readable and enough
+  rows fit on each page.
+- [ ] [LIB-05] **Jump rail.** Support dragging between sections and jumping by day or
+  month for date sorts using the server's jump buckets.
+- [ ] [LIB-15] **Other alphabets.** Show non-Latin jump buckets and prioritise
+  the system language when space is limited.
+- [ ] [LIB-06] **Sort labels.** Choose consistent wording for “Date added” in the library
+  (`addedAt`) and “Recently added” in Series and Authors (`lastAddedAt`).
+- [ ] [LIB-07] **Book actions.** Review which system actions to expose in the book
+  menu and info page, including Mark as read, Add to collection, Favourites,
+  and Select. Preserve existing Open with behaviour.
+- [ ] [LIB-08] **Multiple formats.** Verify the Book info format switch in both directions
+  when one edition is already downloaded. Check both files offline.
+
+## Finding and updating local books
+
+- [ ] [LIB-09] **Review uncertain matches.** [FindBooksDialog.qml](src/qml/FindBooksDialog.qml)
+  counts `bookFinder.unsure` as unmatched. Show each file beside its suggested
+  book and allow individual or bulk acceptance and rejection.
+- [ ] [LIB-10] **Switching servers.** Offer Find books after signing in to a different
+  server. Scope `findBooksOffered` by server and test that signing back in to
+  the same server does not repeat the offer.
+- [ ] [LIB-11] **File metadata.** Check which title, author, series and identifier
+  fields the firmware exposes before parsing EPUB OPF or MOBI EXTH. Use them
+  for offline details and for files whose names and hashes no longer match.
+- [ ] [LIB-12] **Changed downloads.** Check whether `books/files` supplies a reliable
+  hash, size or modification time. If the server copy changed, offer to
+  replace it before opening and warn that reading positions and highlights
+  may move. Keep the existing file until its replacement finishes downloading.
+  KOReader's partial MD5 mismatch can limit progress sync to percentages and
+  prevent bookmark and highlight sync (`positionCompatible` is false).
+
+## Emulator and test coverage
+
+- [ ] [DEV-09] **Exit crash.** Capture a backtrace for intermittent exit 139 after
+  `hw_close` using gdb or a core dump. Try Home while offline and returning
+  from an author's books. Headless runs have exited cleanly.
+- [ ] [DEV-10] **Accidental exit.** Check whether a second Back tap lands on Home
+  after a page closes. Evaluate a short delay before accepting Home taps.
+- [ ] [LIB-13] **Reading status.** Add sample progress and statuses to emulator data
+  so “Completed” and “N% read” can be checked in a full list. Formatting
+  already has [unit coverage](tests/unit/bookrecords/tst_bookrecords.cpp).
+- [ ] [LIB-14] **Author details.** Open the info page before the author's formats and
+  series arrive. Verify that both appear when `bookOrbit.authors` updates,
+  without reopening the page.
+
+## BookOrbit compatibility
+
+- [ ] [API-01] **Older servers.** Decide when to check `GET /app-info` for `version`
+  and `features`, fall back to current behaviour or require a minimum version.
+  See [the API notes](docs/BOOKORBIT_API.md).
+- [ ] [API-02] **Linked editions (3.7).** When `book-links` is available, use `linked`
+  and `linkedBooks` to group editions and `workCount` to count works. Keep
+  `companionKey()` as a possible fallback for servers without links.
+- [ ] [API-03] **Hidden libraries (3.9).** Ensure a series shared by visible and
+  hidden libraries only lists books from visible libraries. Compare the
+  all-libraries `/series` response with the results of `/books/query`.
+- [ ] [API-04] **Series units (3.11).** Distinguish volumes, chapters and issues with
+  `seriesUnit` and `seriesVolumeIndex`. Match online ordering in
+  `PagedBookList::sortKey()` offline, including specials at the end.
+- [ ] [API-05] **Cover versions.** Check server support for `coverVersionByBookId`
+  on series and `coverVersion` on authors. Use these fields when available
+  and keep the book lookup for formats.
+
+[DEV-01]: docs/tickets/device.md#dev-01-verify-startup-and-update-rollback
+[DEV-02]: docs/tickets/device.md#dev-02-check-the-library-databases-on-firmware-611-and-612
+[DEV-03]: docs/tickets/device.md#dev-03-verify-indexing-after-downloads-and-deletions
+[DEV-04]: docs/tickets/device.md#dev-04-check-the-home-screen-tile-in-day-and-night-modes
+[DEV-05]: docs/tickets/device.md#dev-05-measure-qml-startup-and-first-list-rendering
+[DEV-06]: docs/tickets/device.md#dev-06-run-the-armhf-build-on-inkpad-one
+[DEV-07]: docs/tickets/device.md#dev-07-compare-inkpad-one-qt-versions
+[DEV-08]: docs/tickets/device.md#dev-08-verify-the-packaged-inkpad-one-build
+[LIB-01]: docs/tickets/library.md#lib-01-show-unopened-collections-offline
+[LIB-02]: docs/tickets/library.md#lib-02-distinguish-search-failure-from-zero-results
+[LIB-03]: docs/tickets/library.md#lib-03-keep-cached-rows-readable-after-a-failed-refresh
+[LIB-04]: docs/tickets/library.md#lib-04-keep-controls-usable-at-twice-the-text-size
+[LIB-05]: docs/tickets/library.md#lib-05-drag-the-jump-rail-and-navigate-date-sections
+[LIB-06]: docs/tickets/library.md#lib-06-align-the-names-of-newest-first-sorts
+[LIB-07]: docs/tickets/library.md#lib-07-decide-which-book-actions-to-expose
+[LIB-08]: docs/tickets/library.md#lib-08-verify-access-to-the-other-format-after-downloading
+[LIB-09]: docs/tickets/library.md#lib-09-review-uncertain-matches-before-linking-files
+[LIB-10]: docs/tickets/library.md#lib-10-offer-find-books-separately-for-each-server
+[LIB-11]: docs/tickets/library.md#lib-11-recover-metadata-from-local-files
+[LIB-12]: docs/tickets/library.md#lib-12-offer-a-safe-replacement-when-a-server-file-changes
+[DEV-09]: docs/tickets/device.md#dev-09-diagnose-the-intermittent-emulator-exit-crash
+[DEV-10]: docs/tickets/device.md#dev-10-prevent-accidental-home-taps-after-navigating-back
+[LIB-13]: docs/tickets/library.md#lib-13-exercise-reading-status-in-a-full-emulator-list
+[LIB-14]: docs/tickets/library.md#lib-14-refresh-an-open-author-page-when-details-arrive
+[API-01]: docs/tickets/bookorbit.md#api-01-decide-how-to-handle-older-servers
+[API-02]: docs/tickets/bookorbit.md#api-02-group-linked-editions-and-count-works
+[API-03]: docs/tickets/bookorbit.md#api-03-honour-libraries-hidden-from-series
+[API-04]: docs/tickets/bookorbit.md#api-04-preserve-series-units-and-order-offline
+[API-05]: docs/tickets/bookorbit.md#api-05-use-cover-versions-supplied-with-groups
+[LIB-15]: docs/tickets/library.md#lib-15-navigate-non-latin-jump-buckets

@@ -1,9 +1,9 @@
 # Updates
 
-"Check for updates" in the header menu, signed in or out, asks GitHub for the app's
-releases (`api.github.com/repos/cooperaj/pbookorbit/releases`, one request, connecting
-Wi-Fi first) and says whether there's a newer one. Changelog opens the release's GitHub
-page in the browser.
+"Check for updates" works whether you are signed in or out. The app connects to
+Wi-Fi and sends one request to the GitHub releases endpoint defined by
+[Updater::GITHUB_RELEASES](../src/core/updater.h). It reports whether a newer
+version is available. Changelog opens the release page in the browser.
 
 Update downloads the release's zip and checks it against the SHA-256 GitHub lists for it.
 It unpacks it with `src/core/zipreader.h` (zlib, since Qt's zip reader is private API):
@@ -18,8 +18,8 @@ as that tag. Drafts are ignored, and pre-releases count until the app is 1.0.
 **Release files** are `pbookorbit-<version>-<sdk>.zip`, one per SDK, such as
 `pbookorbit-1.0.0-B300-6.10.zip`, made by `make release`. The app takes the file for its
 own build's chip (B300, from the kit's `PB_SDK`) with the newest firmware no newer than the
-device's. B288 and B300 devices get 6.11 firmware before there's a 6.11 SDK for them, so
-they keep taking 6.10 builds until a 6.11 one is released. A newer release with no file
+device's. B288 and B300 devices on firmware 6.11 take the 6.10 build and those
+on 6.12 take the 6.12 build. The InkPad One uses RK3566-6.11. A newer release with no file
 for the device is reported as not ready for it.
 
 ## The launcher
