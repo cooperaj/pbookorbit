@@ -66,6 +66,10 @@
 - InkPad One (PB1030, RK3566, firmware 6.11): confirm the RK3566-6.11 release runs on one
   (only a contributor's own build has so far), and whether the launcher needs all three
   `/ebrmain` paths (see Rockchip RK3566 in NOTES.md).
+- Verta (RK3566, firmware 6.12, issue 5): confirm the RK3566-6.12 release runs on one. Ask
+  for `pbookorbit-launcher.log` if it doesn't. The system library is read on 6.12 without
+  its schema being checked there: confirm the Recently read sort has dates, or look for
+  "system library: unexpected schema" in `pbookorbit.log`.
 - Search: test what a failed search shows. If it hides the error (it likely says "No books
   found"), make it say "Something went wrong" like the other lists.
 - Server errors: revisit the messages and how they show. The line above a list (library,

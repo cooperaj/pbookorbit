@@ -107,7 +107,8 @@ by title.
 The dates come from the firmware's library database,
 `/mnt/ext1/system/explorer-3/explorer-3.db`, and the player's,
 `/mnt/ext1/system/config/audiobooks/audiobooks.db`. Both are read only, and only on
-firmware whose schemas have been checked: 6.10 and 6.11, by `GetSoftwareVersion()` (see
+firmware whose schemas have been checked: 6.10 and 6.11, and 6.12 on trust until a device
+confirms it, by `GetSoftwareVersion()` (see
 `src/core/systemlibrary.h`). Either database is used if the other can't be read. With
 neither, or on other firmware, the sort is by title with no sections.
 

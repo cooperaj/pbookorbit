@@ -48,11 +48,14 @@ one of the device's built-in apps rather than a port of something else.
 ## Installation
 
 So far it has been tested on an Era Color running firmware 6.10. Contributors' builds have
-also run on an InkPad 4 (B288, firmware 6.10) and an InkPad One (PB1030) with firmware 6.11. Builds are for firmware
-6.10, and 6.11 on the InkPad One. It may work on other 6.10 devices. Your BookOrbit account will need permission to download books.
+also run on an InkPad 4 (B288, firmware 6.10) and an InkPad One (PB1030) with firmware 6.11.
+It needs firmware 6.10 or newer, as older firmware doesn't have the Qt 6 libraries the app
+uses. Builds are for firmware 6.10, and for 6.11 and 6.12 on RK3566 devices. Your BookOrbit
+account will need permission to download books.
 
-1. Download the zip for your device from a release: `RK3566` for the InkPad One, `B300` for
-   the Era Color and InkPad Color 2, `B288` for the others. Or build it yourself (see below).
+1. Download the zip for your device from a release: `RK3566` for the InkPad One, Verta and
+   Verta Color (the one for your firmware, 6.11 or 6.12), `B300` for the Era Color and
+   InkPad Color 2, `B288` for the others. Or build it yourself (see below).
 2. Plug the PocketBook into your computer and unzip it into the device's `applications`
    folder. That gives `applications/pbookorbit.app` and `applications/pbookorbit/`.
 3. Eject it, go to Applications and open `pbookorbit`.

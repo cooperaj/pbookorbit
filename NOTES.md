@@ -360,7 +360,10 @@ and takes 1 as 12-hour.
 ## Rockchip RK3566 (InkPad One / PB1030)
 
 Found by koklash running the app on an InkPad One with firmware 6.11.1437 (PR 1). Releases
-have an `RK3566-6.11` file for it.
+have an `RK3566-6.11` file for it, and an `RK3566-6.12` file for the Verta and Verta Color
+(PocketBook lists both as RK3566), which ship with 6.12. The 6.12 SDK has the same Qt
+(6.10.3) and glibc (2.41) as the 6.11 one, and both builds resolve every symbol against
+its sysroot (checked 18 December 2026, without a 6.12 device).
 
 **Hard-float.** The kernel is aarch64 (`5.10.226pocketbook`) but the userland is 32-bit
 ARM hard-float, so the binary must ask for `/lib/ld-linux-armhf.so.3`. The B288 and B300

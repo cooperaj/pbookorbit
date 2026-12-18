@@ -11,8 +11,9 @@
 
 namespace systemlibrary {
 
-// Firmware the schemas below were checked on, as "major.minor"
-static const QStringList CHECKED_FIRMWARE{"6.10", "6.11"};
+// Firmware the schemas below were checked on, as "major.minor". 6.12 isn't checked on a
+// device yet; it's on for the Verta, to fix if it turns out to differ.
+static const QStringList CHECKED_FIRMWARE{"6.10", "6.11", "6.12"};
 
 // The system's library, and the audiobook player's own
 static const char *LIBRARY_DB = USERDATA "/explorer-3/explorer-3.db";

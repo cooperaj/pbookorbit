@@ -166,7 +166,7 @@ AppTestCase {
     }
 
     function test_recentlyReadDownloadedByTitleOnOtherFirmware() {
-        sortDownloadedByRecentlyRead({firmware: "U700k3.6.12.100",
+        sortDownloadedByRecentlyRead({firmware: "U700k3.6.13.100",
                                       opened: {"Tide.epub": "2026-11-14T12:00:00Z"}})
 
         tryVerify(() => titles() === "Acorn, Birch, Maple, Tide", 5000, "by title: " + titles())

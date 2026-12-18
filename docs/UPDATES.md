@@ -35,7 +35,7 @@ KOReader's launcher. After the app exits, the script:
 - starts the app again if it left a `pbookorbit/restart` file
 
 Before starting the app it sets `GLIBC_TUNABLES` for firmware 6.11's executable-stack check
-and `LC_ALL`. On hard-float devices (the InkPad One) it also points the library and Qt plugin
+and `LC_ALL`. On hard-float devices (the RK3566 ones) it also points the library and Qt plugin
 paths at the firmware's own in `/ebrmain` (see Rockchip RK3566 in NOTES.md).
 
 It logs to `pbookorbit-launcher.log`, with the app's output. It passes its own path in
