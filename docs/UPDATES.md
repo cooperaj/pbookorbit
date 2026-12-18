@@ -18,8 +18,9 @@ as that tag. Drafts are ignored, and pre-releases count until the app is 1.0.
 **Release files** are `pbookorbit-<version>-<sdk>.zip`, one per SDK, such as
 `pbookorbit-1.0.0-B300-6.10.zip`, made by `make release`. The app takes the file for its
 own build's chip (B300, from the kit's `PB_SDK`) with the newest firmware no newer than the
-device's. B288 and B300 devices get 6.11 firmware before there's a 6.11 SDK for them, so
-they keep taking 6.10 builds until a 6.11 one is released. A newer release with no file
+device's. So a B288 device that moves to 6.11 firmware also moves to the B288-6.11 build,
+and B300 devices on 6.11 keep taking the 6.10 build until there's a B300-6.11 one. A newer
+release with no file
 for the device is reported as not ready for it.
 
 ## The launcher

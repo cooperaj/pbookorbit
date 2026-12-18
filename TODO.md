@@ -59,8 +59,8 @@
   the first book list takes to fill on the device; if it's slow, start with `BookRow` and
   `GroupRow` (typed functions, required properties, then typed units and singletons).
 - Firmware 6.11 on B288/B300 devices (Era, Verse Pro, InkPad 4 and others since October
-  2026; there is no 6.11 SDK for them, so they run the 6.10 build): check the app starts.
-  The launcher sets `GLIBC_TUNABLES=...glibc.rtld.execstack=2`, KOReader's workaround for
+  2026): check the app starts. B288 devices take the B288-6.11 build; B300 ones run the
+  6.10 build, as releases have no B300-6.11 file yet. The launcher sets `GLIBC_TUNABLES=...glibc.rtld.execstack=2`, KOReader's workaround for
   "firmware 6.11.1480 rejecting executable-stack system libraries" (koreader/koreader#15720),
   as the 6.10 SDK's `libinkview` and `libhwconfig` are marked executable-stack.
 - InkPad One (PB1030, RK3566, firmware 6.11): confirm the RK3566-6.11 release runs on one
