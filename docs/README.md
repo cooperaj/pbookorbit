@@ -69,9 +69,11 @@ make run-offline # emulator with the network forced off
 
 Make uses [sdks.conf](../sdks.conf) and defaults to `B288-6.12`, overriding any
 selection saved by `pb use`. Set `PB_SDK` for both setup and subsequent builds.
-The [InkPad Color 3 (PB743K3)](https://github.com/katadelos/eink-emulator/blob/main/docs/pocketbook-743k3.md)
-uses the B300 build. For firmware 6.12, run `make setup PB_SDK=B300-6.12` then
-`make arm PB_SDK=B300-6.12`. For firmware 6.10 or 6.11, use `B300-6.10` in both commands.
+For the [InkPad Color 3 (PB743K3)](https://github.com/katadelos/eink-emulator/blob/main/docs/pocketbook-743k3.md),
+run `make setup PB_SDK=B300-6.10` then `make arm PB_SDK=B300-6.10`.
+See [DEV-01](tickets/device.md#dev-01-verify-startup-and-update-rollback) for device checks.
+For other B300 devices on firmware 6.12, use `B300-6.12` in both commands.
+For firmware 6.10 or 6.11 on those devices, use `B300-6.10`.
 For direct kit commands, export `PB_SDKS_CONF="$PWD/sdks.conf"` and `PB_SDK` first.
 
 For an existing kit elsewhere, pass `PB_KIT=/path/to/pocketbook-kit` to Make.

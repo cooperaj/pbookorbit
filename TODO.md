@@ -5,7 +5,9 @@
 - [ ] [DEV-01] **Startup and updates.** Test the B288 and B300 builds on hardware.
   On firmware 6.11, launch the 6.10 build and check the launcher's
   `glibc.rtld.execstack=2` workaround for executable-stack libraries.
-  On firmware 6.12, test the 6.12 build, including the InkPad Color 3 (B300).
+  On the InkPad Color 3 (PB743K3) running firmware 6.10, verify that
+  `B300-6.10` starts, displays the library, exits cleanly and starts again.
+  Test the 6.12 builds on other devices running 6.12.
   Verify that the [launcher](src/launcher.sh) applies an update and rolls back
   after an early startup failure.
 - [ ] [DEV-02] **System library database.** Confirm `files.storageid` on a

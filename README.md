@@ -52,10 +52,11 @@ also run on an InkPad 4 (B288, firmware 6.10) and an InkPad One (PB1030) with fi
 Your BookOrbit account needs permission to download books.
 
 1. Choose the release ZIP for your device or build it yourself (see below).
-   The InkPad One uses `RK3566-6.11`. The InkPad 4 uses `B288`. The Era Color,
-   InkPad Color 2 and InkPad Color 3 (PB743K3) use `B300`. For B288 and B300
-   devices, choose the 6.12 build for firmware 6.12 and the 6.10 build for
-   firmware 6.10 or 6.11.
+   - **InkPad Color 3 (PB743K3)** — Use `B300-6.10`.
+   - **InkPad One** — Use `RK3566-6.11`.
+   - **Other devices** — The InkPad 4 uses `B288`. The Era Color and InkPad
+     Color 2 use `B300`. Choose the 6.12 build for firmware 6.12 and the 6.10
+     build for firmware 6.10 or 6.11.
 2. Plug the PocketBook into your computer and unzip it into the device's `applications`
    folder. That gives `applications/pbookorbit.app` and `applications/pbookorbit/`.
 3. Eject it, go to Applications and open `pbookorbit`.
@@ -91,8 +92,9 @@ make run-offline   # the same, with no network
 make arm      # build for the device, into build/pbookorbit/<sdk>/arm/pbookorbit.app
 ```
 
-Make defaults to `B288-6.12`. For the Era Color, InkPad Color 2 or InkPad Color 3
-on firmware 6.12, run
+Make defaults to `B288-6.12`. For the InkPad Color 3 (PB743K3), run
+`make setup PB_SDK=B300-6.10` and `make arm PB_SDK=B300-6.10`.
+For the Era Color or InkPad Color 2 on firmware 6.12, run
 `make setup PB_SDK=B300-6.12` and `make arm PB_SDK=B300-6.12`.
 See [the developer guide](docs/README.md#build-and-test) for other SDKs.
 

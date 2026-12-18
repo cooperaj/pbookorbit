@@ -12,8 +12,10 @@ device shell script.
 
 - [ ] Launch the B288 and B300 6.10 packages on matching devices running 6.11.
   Check the launcher log for library loading errors and confirm the library opens.
-- [ ] Repeat with both 6.12 packages on firmware 6.12, including the InkPad Color 3
-  (PB743K3, B300).
+- [ ] Launch `B300-6.10` on the InkPad Color 3 (PB743K3) running firmware 6.10.
+  Confirm the library displays books, exit cleanly and relaunch.
+- [ ] Repeat the startup check with both 6.12 packages on other matching
+  devices running firmware 6.12.
 - [ ] Stage a working update on a test device. Verify the new version starts and
   survives a clean exit and relaunch.
 - [ ] Stage a test binary that exits with a nonzero status in under 30 seconds.
