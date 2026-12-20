@@ -1,0 +1,161 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "libraryId": 1,
+      "title": "Dune",
+      "authors": [
+        "Frank Herbert"
+      ],
+      "seriesName": "Dune",
+      "seriesIndex": 1,
+      "hasCover": true,
+      "readingProgress": 30,
+      "readStatus": "reading",
+      "addedAt": "2026-01-03T10:00:00.000Z",
+      "files": [
+        {
+          "id": 11,
+          "format": "epub",
+          "role": "primary",
+          "sizeBytes": 1950000
+        }
+      ],
+      "linked": {
+        "groupId": 7,
+        "books": [
+          {
+            "bookId": 40,
+            "libraryId": 2,
+            "formats": [
+              "m4b"
+            ],
+            "mediaKind": "audiobook"
+          },
+          {
+            "bookId": 41,
+            "libraryId": 1,
+            "formats": [
+              "epub"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 42,
+            "libraryId": 1,
+            "formats": [
+              "pdf"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 43,
+            "libraryId": 1,
+            "formats": [
+              "epub"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 44,
+            "libraryId": 2,
+            "formats": [
+              "mp3"
+            ],
+            "mediaKind": "audiobook"
+          }
+        ],
+        "memberCount": 6
+      }
+    },
+    {
+      "id": 20,
+      "libraryId": 1,
+      "title": "Dungeon Crawler Carl",
+      "authors": [
+        "Matt Dinniman"
+      ],
+      "seriesName": "Dungeon Crawler Carl",
+      "seriesIndex": 1,
+      "hasCover": true,
+      "readingProgress": null,
+      "readStatus": null,
+      "addedAt": "2026-01-03T10:00:00.000Z",
+      "files": [
+        {
+          "id": 201,
+          "format": "epub",
+          "role": "primary",
+          "sizeBytes": 1950000
+        }
+      ],
+      "linked": {
+        "groupId": 3,
+        "books": [
+          {
+            "bookId": 21,
+            "libraryId": 1,
+            "formats": [
+              "m4b"
+            ],
+            "mediaKind": "audiobook"
+          }
+        ],
+        "memberCount": 2
+      }
+    },
+    {
+      "id": 50,
+      "libraryId": 1,
+      "title": "Hyperion",
+      "authors": [
+        "Dan Simmons"
+      ],
+      "seriesName": "Hyperion Cantos",
+      "seriesIndex": 1,
+      "hasCover": true,
+      "readingProgress": null,
+      "readStatus": null,
+      "addedAt": "2026-01-03T10:00:00.000Z",
+      "files": [
+        {
+          "id": 501,
+          "format": "epub",
+          "role": "primary",
+          "sizeBytes": 1950000
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "libraryId": 1,
+      "title": "Project Hail Mary",
+      "authors": [
+        "Andy Weir"
+      ],
+      "seriesName": null,
+      "seriesIndex": null,
+      "hasCover": true,
+      "readingProgress": null,
+      "readStatus": null,
+      "addedAt": "2026-01-03T10:00:00.000Z",
+      "files": [
+        {
+          "id": 301,
+          "format": "epub",
+          "role": "primary",
+          "sizeBytes": 1950000
+        },
+        {
+          "id": 302,
+          "format": "m4b",
+          "role": "alternate",
+          "sizeBytes": 500000000
+        }
+      ]
+    }
+  ],
+  "total": 4,
+  "page": 0,
+  "size": 40
+}

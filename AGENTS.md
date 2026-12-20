@@ -15,7 +15,7 @@ on the device, read NOTES.md. The answer is possibly there.
 ## Build and run
 
 - Use the Makefile for all builds. The Makefile uses the kit in `kit/`, which is a git
-  submodule. The targets are `setup`, `run`, `run-offline`, `arm`, `test`,
+  submodule. The targets are `setup`, `run`, `run-offline`, `arm`, `test`, `drive`,
   `translations` and `icons`.
 - The kit runs the SDK in a podman or docker container.
 - The kit gets the SDKs and the emulator system folder only from the file `sdks.conf` in

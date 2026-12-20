@@ -1,0 +1,75 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "libraryId": 1,
+      "title": "Dune",
+      "authors": [
+        "Frank Herbert"
+      ],
+      "seriesName": "Dune",
+      "seriesIndex": 1,
+      "hasCover": true,
+      "readingProgress": 30,
+      "readStatus": "reading",
+      "addedAt": "2026-01-03T10:00:00.000Z",
+      "files": [
+        {
+          "id": 11,
+          "format": "epub",
+          "role": "primary",
+          "sizeBytes": 1950000
+        }
+      ],
+      "linked": {
+        "groupId": 7,
+        "books": [
+          {
+            "bookId": 40,
+            "libraryId": 2,
+            "formats": [
+              "m4b"
+            ],
+            "mediaKind": "audiobook"
+          },
+          {
+            "bookId": 41,
+            "libraryId": 1,
+            "formats": [
+              "epub"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 42,
+            "libraryId": 1,
+            "formats": [
+              "pdf"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 43,
+            "libraryId": 1,
+            "formats": [
+              "epub"
+            ],
+            "mediaKind": "ebook"
+          },
+          {
+            "bookId": 44,
+            "libraryId": 2,
+            "formats": [
+              "mp3"
+            ],
+            "mediaKind": "audiobook"
+          }
+        ],
+        "memberCount": 6
+      }
+    }
+  ],
+  "total": 1,
+  "page": 0,
+  "size": 40
+}

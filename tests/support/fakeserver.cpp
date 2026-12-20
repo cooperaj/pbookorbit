@@ -11,9 +11,9 @@
 #include <algorithm>
 #include <utility>
 
-FakeServer::FakeServer(QObject *parent) : QObject(parent)
+FakeServer::FakeServer(QObject *parent, quint16 port) : QObject(parent)
 {
-    if (!m_server.listen(QHostAddress::LocalHost))
+    if (!m_server.listen(QHostAddress::LocalHost, port))
         qFatal("FakeServer: can't listen: %s", qPrintable(m_server.errorString()));
     m_port = m_server.serverPort();
     connect(&m_server, &QTcpServer::newConnection, this, [this] {
@@ -67,6 +67,25 @@ void FakeServer::respondFile(const QString &path, const QString &fixture, const 
     response.headers = "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename*=UTF-8''"
                        + QUrl::toPercentEncoding(fileName) + "\r\n";
     m_responses["GET " + path].append(response);
+}
+
+void FakeServer::respondFrom(const QString &routes)
+{
+    QJsonParseError error;
+    const QJsonDocument doc = QJsonDocument::fromJson(fixtureBytes(routes), &error);
+    if (!doc.isArray())
+        qFatal("FakeServer: %s isn't a list of routes: %s", qPrintable(routes), qPrintable(error.errorString()));
+
+    for (const QJsonValue &value : doc.array()) {
+        const QJsonObject route = value.toObject();
+        const QString path = route.value("path").toString();
+        const QString fixture = route.value("fixture").toString();
+        if (route.contains("fileName"))
+            respondFile(path, fixture, route.value("fileName").toString());
+        else
+            respond(route.value("method").toString(), path, route.value("status").toInt(200), fixture,
+                    route.value("match").toVariant());
+    }
 }
 
 QByteArray FakeServer::fixtureBytes(const QString &fixture)

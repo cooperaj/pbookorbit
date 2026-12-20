@@ -3,7 +3,7 @@
 PB_KIT ?= kit
 PB := $(if $(wildcard $(PB_KIT)/pb.sh),$(PB_KIT)/pb.sh,pb)
 
-.PHONY: setup run run-offline pc arm release test test-map translations shell clean icons
+.PHONY: setup run run-offline pc arm release test test-map drive translations shell clean icons
 
 # Fetch the kit, its SDK and the container image
 setup:
@@ -40,6 +40,12 @@ release:
 # Build and run the tests in tests/; see docs/TESTS.md
 test:
 	$(PB) test .
+
+# Screenshots of the app against a fake server, in tests/drive/out (see docs/TESTS.md).
+# DRIVE_ARGS names the screens to take; all of them by default.
+DRIVE ?= tests/drive/editions.sh
+drive:
+	$(PB) drive . $(DRIVE) $(DRIVE_ARGS)
 
 # What the tests cover, as Markdown: each file's tests' names as sentences. Needs python3.
 test-map:

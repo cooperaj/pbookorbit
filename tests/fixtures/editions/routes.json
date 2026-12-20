@@ -1,0 +1,298 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/refresh",
+    "fixture": "auth/refresh-success.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/user-preferences/theme",
+    "fixture": "editions/theme.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/libraries",
+    "fixture": "editions/libraries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/series",
+    "fixture": "editions/series.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/1/books",
+    "fixture": "editions/books.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/1/books/jump-buckets",
+    "fixture": "editions/books-jump-buckets.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/1/books",
+    "fixture": "editions/books-folded.json",
+    "match": {
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/1/books/jump-buckets",
+    "fixture": "editions/books-jump-buckets-folded.json",
+    "match": {
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/2/books",
+    "fixture": "editions/audiobooks.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/2/books/jump-buckets",
+    "fixture": "editions/audiobooks-jump-buckets.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/2/books",
+    "fixture": "editions/audiobooks-folded.json",
+    "match": {
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/libraries/2/books/jump-buckets",
+    "fixture": "editions/audiobooks-jump-buckets-folded.json",
+    "match": {
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/books/query",
+    "fixture": "editions/every-library.json"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/books/query",
+    "fixture": "editions/every-library-folded.json",
+    "match": {
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/books/query",
+    "fixture": "editions/dune-series.json",
+    "match": {
+      "filter": {
+        "rules": [
+          {
+            "field": "series",
+            "value": [
+              "Dune"
+            ]
+          }
+        ]
+      },
+      "sort": [
+        {
+          "field": "seriesIndex"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/books/query",
+    "fixture": "editions/dune-series-folded.json",
+    "match": {
+      "filter": {
+        "rules": [
+          {
+            "field": "series",
+            "value": [
+              "Dune"
+            ]
+          }
+        ]
+      },
+      "sort": [
+        {
+          "field": "seriesIndex"
+        }
+      ],
+      "collapseLinked": true
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/43",
+    "fixture": "editions/details/43.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/43/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/431/download",
+    "fixture": "files/book.epub",
+    "fileName": "Der Wüstenplanet - Frank Herbert.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/1",
+    "fixture": "editions/details/1.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/1/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/11/download",
+    "fixture": "files/book.epub",
+    "fileName": "Dune - Frank Herbert.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/40",
+    "fixture": "editions/details/40.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/40/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/401/download",
+    "fixture": "files/book.m4b",
+    "fileName": "Dune - Frank Herbert.m4b"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/41",
+    "fixture": "editions/details/41.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/41/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/411/download",
+    "fixture": "files/book.epub",
+    "fileName": "Dune - Frank Herbert.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/42",
+    "fixture": "editions/details/42.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/42/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/421/download",
+    "fixture": "files/book.epub",
+    "fileName": "Dune - Frank Herbert.pdf"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/44",
+    "fixture": "editions/details/44.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/44/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/441/download",
+    "fixture": "files/book.m4b",
+    "fileName": "Dune - Frank Herbert.mp3"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/20",
+    "fixture": "editions/details/20.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/20/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/201/download",
+    "fixture": "files/book.epub",
+    "fileName": "Dungeon Crawler Carl - Matt Dinniman.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/21",
+    "fixture": "editions/details/21.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/21/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/211/download",
+    "fixture": "files/book.m4b",
+    "fileName": "Dungeon Crawler Carl - Matt Dinniman.m4b"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/50",
+    "fixture": "editions/details/50.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/50/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/501/download",
+    "fixture": "files/book.epub",
+    "fileName": "Hyperion - Dan Simmons.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/30",
+    "fixture": "editions/details/30.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/30/thumbnail",
+    "fixture": "covers/tall.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/301/download",
+    "fixture": "files/book.epub",
+    "fileName": "Project Hail Mary - Andy Weir.epub"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/books/files/302/download",
+    "fixture": "files/book.m4b",
+    "fileName": "Project Hail Mary - Andy Weir.m4b"
+  }
+]

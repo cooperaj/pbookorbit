@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "name": "Books",
+    "bookCount": 8
+  },
+  {
+    "id": 2,
+    "name": "Audiobooks",
+    "bookCount": 2
+  }
+]
