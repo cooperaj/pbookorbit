@@ -45,8 +45,8 @@ QList<QVariantMap> audioTracks(const QVariantMap &book, const QString &format);
 // The bytes of a book file, or of all its tracks for an audiobook
 qint64 downloadSize(const QVariantMap &book, const QVariantMap &file);
 // A list entry for a book from its details (GET /books/:id), such as another edition the
-// lists haven't shown: authors as names, the files the lists give, and whether it has a
-// cover
+// lists haven't shown: authors as names, the files the lists give, whether it has a cover,
+// and linked as lists give it
 QVariantMap entryFromDetails(const QVariantMap &details);
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
@@ -64,7 +64,8 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions);
 
 // A list row for a record: statusText, seriesText, variants and formats, and no section
 // start. The variants and formats are its own and those of the editions BookOrbit links it
-// to (linked.books) in libraryId, or in any library for -1. A kind only linked editions have
+// to (linked.books) in libraryId, or in any library for -1; editionIds are its own id and
+// those editions', in BookOrbit's order of ids. A kind only linked editions have
 // gets a version still to be looked up, {kind, format, bookId, editionIds}, without fileId,
 // sizeBytes or book: editionIds are those editions, bookId the first. With dayField
 // ("addedAt" or "lastOpenedAt") the row's section is the day of that date ("yyyy-MM-dd",

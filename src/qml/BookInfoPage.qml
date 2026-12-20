@@ -127,8 +127,8 @@ InfoPage {
         return files
     }
     // Other editions, from the described record's details (see Books.editions())
-    readonly property var editions: Books.editions(details.linkedBooks, records.map(r => r.id),
-                                                  f => bookOrbit.isAudioFormat(f))
+    readonly property var editions: Books.editions(details, f => bookOrbit.isAudioFormat(f))
+                                         .filter(e => records.every(r => r.id !== e.bookId))
     // Files on the device, shown as the system shows them: "Internal
     // memory/Books/Dune.epub"
     readonly property var devicePaths: {

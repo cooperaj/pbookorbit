@@ -139,4 +139,25 @@ UiTestCase {
 
         compare(Books.openWithTarget({id: 9, variants: [version]}, downloads), null)
     }
+
+    // Without linkSelf (servers before November 2026's editions), the book's own edition
+    // comes from its details
+    function test_editionsWithoutLinkSelf() {
+        const details = {id: 1, title: "Dune", publisher: "Chilton Books", publishedDate: "1965-08-01",
+                         files: [{id: 11, format: "EPUB", role: "primary"}],
+                         linkedBooks: [{bookId: 41, isLead: true, editionName: "50th Anniversary",
+                                        formats: ["epub"]},
+                                       {bookId: 40, publisher: "Macmillan Audio", narrators: ["Scott Brick"],
+                                        formats: ["m4b"]}]}
+
+        const editions = Books.editions(details, f => f === "m4b")
+
+        compare(editions.map(e => e.bookId + " " + e.label + " " + e.kinds.join()),
+                ["41 50th Anniversary ebook", "1 Chilton Books · 1965 ebook", "40 Scott Brick audiobook"])
+        compare(Books.editions({id: 2, linkedBooks: []}, f => false), [], "none for a book alone")
+    }
+
+    function test_recordIdsIncludeTheRowsEditions() {
+        compare(Books.recordIds({id: 1, variants: [ebook], editionIds: [1, 41]}), [2, 1, 41])
+    }
 }

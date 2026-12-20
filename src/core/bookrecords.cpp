@@ -166,7 +166,10 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
 {
     QVariantList variants = row.value("variants").toList();
     QStringList formats = row.value("formats").toStringList();
+    QVariantList editionIds = row.value("editionIds").toList();
     for (const QVariantMap &edition : editions) {
+        if (!editionIds.contains(edition.value("id")))
+            editionIds.append(edition.value("id"));
         for (const QVariant &value : ownVariants(edition)) {
             const QString kind = value.toMap().value("kind").toString();
             const auto same = std::find_if(variants.begin(), variants.end(), [&kind](const QVariant &v) {
@@ -182,11 +185,13 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
     ebooksFirst(variants, formats);
     row.insert("variants", variants);
     row.insert("formats", formats);
+    row.insert("editionIds", editionIds);
 }
 
-// The linked editions' formats, and a version to look up for each kind the record lacks
-static void addLinkedEditions(QVariantList &variants, QStringList &formats, const QVariantMap &book,
-                              int libraryId)
+// The linked editions' ids and formats, and a version to look up for each kind the record
+// lacks
+static void addLinkedEditions(QVariantList &variants, QStringList &formats, QVariantList &editionIds,
+                              const QVariantMap &book, int libraryId)
 {
     QStringList kinds;
     for (const QVariant &variant : std::as_const(variants))
@@ -197,6 +202,7 @@ static void addLinkedEditions(QVariantList &variants, QStringList &formats, cons
         const QVariantMap edition = value.toMap();
         if (libraryId >= 0 && edition.value("libraryId").toInt() != libraryId)
             continue;
+        editionIds.append(edition.value("bookId"));
         QStringList editionKinds;
         for (const QVariant &f : edition.value("formats").toList()) {
             const QString format = f.toString().toLower();
@@ -274,6 +280,19 @@ QVariantMap entryFromDetails(const QVariantMap &details)
     entry.insert("hasCover", !details.value("coverSource").isNull()
                                  || !details.value("coverMedia").toList().isEmpty());
     entry.insert("readingProgress", QVariant());
+
+    // Its link, as lists give it, so a download of it saves its work
+    const QVariantList linkedBooks = details.value("linkedBooks").toList();
+    if (!details.value("linkGroupId").isNull() && !linkedBooks.isEmpty()) {
+        QVariantList books;
+        for (const QVariant &value : linkedBooks) {
+            const QVariantMap edition = value.toMap();
+            books.append(QVariantMap{{"bookId", edition.value("bookId")}, {"libraryId", edition.value("libraryId")},
+                                     {"formats", edition.value("formats")}, {"mediaKind", edition.value("mediaKind")}});
+        }
+        entry.insert("linked", QVariantMap{{"groupId", details.value("linkGroupId")}, {"books", books},
+                                           {"memberCount", books.size() + 1}});
+    }
     return entry;
 }
 
@@ -303,10 +322,12 @@ QVariantMap row(const QVariantMap &book, const QString &dayField, int libraryId)
 
     QVariantList variants = ownVariants(book);
     QStringList formats = ownFormats(book);
-    addLinkedEditions(variants, formats, book, libraryId);
+    QVariantList editionIds{book.value("id")};
+    addLinkedEditions(variants, formats, editionIds, book, libraryId);
     ebooksFirst(variants, formats);
     row.insert("variants", variants);
     row.insert("formats", formats);
+    row.insert("editionIds", editionIds);
     return row;
 }
 

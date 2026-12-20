@@ -6,7 +6,7 @@
 // these read downloads.revision too, so they're worked out again as downloads arrive or go.
 
 // The ids of the book's records, each once: its versions' (the ebook's first, as the
-// variants are sorted), then its own if no version is from it
+// variants are sorted), then its own if no version is from it, then its other editions'
 function recordIds(book) {
     const ids = []
     for (const variant of book.variants || []) {
@@ -15,6 +15,10 @@ function recordIds(book) {
     }
     if (book.id !== undefined && ids.indexOf(book.id) < 0)
         ids.push(book.id)
+    for (const id of book.editionIds || []) {
+        if (ids.indexOf(id) < 0)
+            ids.push(id)
+    }
     return ids
 }
 
@@ -103,15 +107,39 @@ function openWithTarget(book, downloads, kind) {
     return null
 }
 
-// Other editions of a book (its details' linkedBooks, as BookOrbit links them), without the
-// records shown already (ownIds), in BookOrbit's order: the main edition, then those read,
-// most recent first, then ebooks before audiobooks, newest first. Each is {bookId, label,
-// formats}, labelled as BookOrbit does: its edition name, else an audiobook's narrator,
-// else publisher and year, else its library, with the library added where two would read
-// the same. isAudioFormat(format) says whether a format is an audiobook's.
-function editions(linkedBooks, ownIds, isAudioFormat) {
+// A book as one of its editions, from its details: BookOrbit's linkSelf, or for servers
+// without it the same worked out from the details, as the web client's
+// selfEditionSummary() does
+function selfEdition(details, isAudioFormat) {
+    if (details.linkSelf)
+        return details.linkSelf
+    const formats = []
+    for (const file of details.files || []) {
+        const format = (file.format || "").toLowerCase()
+        if (format && (file.role === "primary" || file.role === "content") && formats.indexOf(format) < 0)
+            formats.push(format)
+    }
+    const year = parseInt((details.publishedDate || "").slice(0, 4))
+    return {bookId: details.id, libraryId: details.libraryId, libraryName: details.libraryName || "",
+            title: details.title, formats: formats,
+            mediaKind: formats.length > 0 && isAudioFormat(formats[0]) ? "audiobook" : "ebook",
+            isLead: details.linkIsLead || false, editionName: details.editionName || null,
+            publisher: details.publisher || "", publishedYear: isNaN(year) ? null : year,
+            narrators: details.narrators || []}
+}
+
+// Every edition of a book's work, the book's own included, from its details (linkSelf and
+// linkedBooks), in BookOrbit's order: the main edition, then those read, most recent first,
+// then ebooks before audiobooks, newest first. Each is {bookId, label, formats, kinds},
+// labelled as BookOrbit does: its edition name, else an audiobook's narrator, else
+// publisher and year, else its library, with the library added where two would read the
+// same. kinds are "ebook" and "audiobook" as its formats have them. Empty for a book with
+// no other editions. isAudioFormat(format) says whether a format is an audiobook's.
+function editions(details, isAudioFormat) {
+    if ((details.linkedBooks || []).length === 0)
+        return []
+    const all = [selfEdition(details, isAudioFormat)].concat(details.linkedBooks)
     const audioOnly = e => (e.formats || []).length > 0 && e.formats.every(isAudioFormat)
-    const others = (linkedBooks || []).filter(e => ownIds.indexOf(e.bookId) < 0)
 
     const base = e => {
         const name = (e.editionName || "").trim()
@@ -131,13 +159,13 @@ function editions(linkedBooks, ownIds, isAudioFormat) {
         return e.libraryName || ""
     }
     const counts = {}
-    for (const e of others) {
+    for (const e of all) {
         const key = base(e).toLowerCase()
         counts[key] = (counts[key] || 0) + 1
     }
 
     const readRank = e => e.lastReadAt ? 0 : e.progress && e.progress.finished ? 1 : 2
-    const sorted = others.slice().sort((a, b) => {
+    const sorted = all.slice().sort((a, b) => {
         if (!!a.isLead !== !!b.isLead)
             return a.isLead ? -1 : 1
         if (readRank(a) !== readRank(b))
@@ -154,7 +182,22 @@ function editions(linkedBooks, ownIds, isAudioFormat) {
     return sorted.map(e => {
         const label = base(e)
         const collides = counts[label.toLowerCase()] > 1 && label !== e.libraryName
+        const formats = e.formats || []
+        const kinds = []
+        for (const format of formats) {
+            const kind = isAudioFormat(format) ? "audiobook" : "ebook"
+            if (kinds.indexOf(kind) < 0)
+                kinds.push(kind)
+        }
         return {bookId: e.bookId, label: collides ? label + " · " + e.libraryName : label,
-                formats: e.formats || []}
+                formats: formats, kinds: kinds}
     })
+}
+
+// Which of a kind's editions (from editions()) a book starts on: one on the device, else
+// the book's own (ownId) if it has that kind, else the first. undefined if none has it.
+function startingEdition(editions, kind, ownId, downloads) {
+    const ofKind = editions.filter(e => e.kinds.indexOf(kind) >= 0)
+    return ofKind.find(e => downloads.kindsOnDevice(e.bookId).indexOf(kind) >= 0)
+        || ofKind.find(e => e.bookId === ownId) || ofKind[0]
 }

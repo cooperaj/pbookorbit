@@ -106,14 +106,18 @@ private slots:
         QTest::addColumn<int>("libraryId");
         QTest::addColumn<QStringList>("formats");
         QTest::addColumn<QVariantList>("audiobookIds");
-        QTest::newRow("its library") << 1 << QStringList{"epub", "pdf", "m4b"} << QVariantList{21};
-        QTest::newRow("every library") << -1 << QStringList{"epub", "pdf", "m4b", "mp3"} << QVariantList{21, 40};
+        QTest::addColumn<QVariantList>("editionIds");
+        QTest::newRow("its library") << 1 << QStringList{"epub", "pdf", "m4b"} << QVariantList{21}
+                                     << QVariantList{1, 21, 42};
+        QTest::newRow("every library") << -1 << QStringList{"epub", "pdf", "m4b", "mp3"} << QVariantList{21, 40}
+                                       << QVariantList{1, 21, 40, 42};
     }
     void rowHasLinkedEditions()
     {
         QFETCH(int, libraryId);
         QFETCH(QStringList, formats);
         QFETCH(QVariantList, audiobookIds);
+        QFETCH(QVariantList, editionIds);
         QVariantMap book = record(1, "T", "A", {file(11, "epub", "primary")});
         const auto edition = [](int id, int library, const QStringList &formats) {
             return QVariantMap{{"bookId", id}, {"libraryId", library}, {"formats", formats}};
@@ -125,6 +129,7 @@ private slots:
         const QVariantMap shown = row(book, {}, libraryId);
 
         QCOMPARE(shown.value("formats").toStringList(), formats);
+        QCOMPARE(shown.value("editionIds").toList(), editionIds);
         const QVariantList variants = shown.value("variants").toList();
         QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
         QCOMPARE(variants.first().toMap().value("fileId").toInt(), 11);
@@ -133,6 +138,23 @@ private slots:
         QCOMPARE(audiobook.value("bookId"), audiobookIds.first());
         QCOMPARE(audiobook.value("format").toString(), QString("m4b"));
         QVERIFY(!audiobook.contains("fileId"));
+    }
+
+    // An edition opened from its details keeps its link, so its download saves its work
+    void entryFromDetailsKeepsItsLink()
+    {
+        const QVariantMap details{{"id", 41}, {"title", "Dune"}, {"linkGroupId", 7}, {"linkedBooks", QVariantList{
+            QVariantMap{{"bookId", 1}, {"libraryId", 1}, {"formats", QStringList{"epub"}}, {"mediaKind", "ebook"},
+                        {"editionName", QVariant()}},
+        }}};
+
+        const QVariantMap linked = entryFromDetails(details).value("linked").toMap();
+
+        QCOMPARE(linked.value("groupId").toInt(), 7);
+        QCOMPARE(linked.value("memberCount").toInt(), 2);
+        QCOMPARE(linked.value("books").toList().first().toMap().keys(),
+                 (QStringList{"bookId", "formats", "libraryId", "mediaKind"}));
+        QVERIFY(!entryFromDetails({{"id", 2}, {"title", "Hyperion"}}).contains("linked"));
     }
 
     // A downloaded edition's version replaces the one still to be looked up

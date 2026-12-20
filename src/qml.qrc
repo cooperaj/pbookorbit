@@ -36,6 +36,7 @@
         <file>qml/BookMenu.qml</file>
         <file>qml/PageHeader.qml</file>
         <file>qml/Line.qml</file>
+        <file>qml/BookEditions.qml</file>
         <file>qml/BookInfoPage.qml</file>
         <file>qml/BookListPage.qml</file>
         <file>qml/BooksOfPage.qml</file>
