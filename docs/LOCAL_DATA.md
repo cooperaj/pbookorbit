@@ -120,3 +120,15 @@ confirms it, by `GetSoftwareVersion()` (see
 neither, or on other firmware, the sort is by title with no sections.
 
 The firmware version is in the log at startup. NOTES.md has the schemas.
+
+## Native reader sync
+
+The [reader sync client](READER_SYNC.md) keeps state in its own SQLite database.
+`epub_sources` binds a downloaded path to an account and BookOrbit file ID.
+`reader_checks` stores the comparison state for that path, namespace and
+PocketBook profile. This includes the last common CFI, provisional jumps,
+conflict flags and file verification data. `reader_sessions` holds pending
+intervals with stable IDs for retry. Removing the underlying file record
+cascades to its dependent sync rows. The account switches and device EPUB
+association have different scopes. See [ADR-016](adr/016-reading-sessions.md)
+for retention rules. The reader opens the firmware library read-only.

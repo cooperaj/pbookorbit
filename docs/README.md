@@ -17,6 +17,13 @@ the [README](../README.md#development), and firmware and SDK findings are in
   covers and reading dates
 - [DOWNLOADS.md](DOWNLOADS.md): downloads and finding books already on the device
 
+**Native EPUB sync**
+
+- [Setup and behaviour](READER_SYNC.md)
+- [ADR-014 Verify the EPUB and protect progress](adr/014-native-epub-progress.md)
+- [ADR-015 Launch the native reader and verify wake jumps](adr/015-epub-launch-and-wake.md)
+- [ADR-016 Queue reading time separately](adr/016-reading-sessions.md)
+
 **On the device**
 
 - [LAUNCHER_TILE.md](LAUNCHER_TILE.md): the home screen tile and the task manager
@@ -28,6 +35,7 @@ the [README](../README.md#development), and firmware and SDK findings are in
 
 **Tests and the server**
 
+- [Native reader findings](READER_FINDINGS.md) and [regression tests](TESTS.md#native-reader-sync)
 - [TESTS.md](TESTS.md): running, laying out and writing tests
 - [TEST_HELPERS.md](TEST_HELPERS.md): the test app, fake server, `UiTestCase`,
   `AppTestCase` and fake inkview

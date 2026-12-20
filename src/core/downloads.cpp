@@ -3,13 +3,16 @@
 #include "core/bookrecords.h"
 #include "core/database.h"
 #include "core/diagnostics.h"
+#include "core/epubsetup.h"
 #include "core/formats.h"
 #include "core/openbook.h"
+#include "core/progresssync.h"
 #include "core/session.h"
 #include "core/systemlibrary.h"
 
 #include <common_utilities/einkinterface.h>
 #include <inkview.h>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QNetworkReply>
@@ -94,6 +97,11 @@ static int naturalCompare(const QString &a, const QString &b)
     return (a.size() - i) < (b.size() - j) ? -1 : (a.size() - i) > (b.size() - j) ? 1 : 0;
 }
 
+static QString downloadAccount(const Session &session)
+{
+    return session.downloadAccount();
+}
+
 Downloads::Downloads(Session *session, Database *database, std::function<qint64()> freeSpace,
                      QObject *parent)
     : QObject(parent)
@@ -103,6 +111,15 @@ Downloads::Downloads(Session *session, Database *database, std::function<qint64(
         return QStorageInfo(QString::fromUtf8(FLASHDIR)).bytesAvailable();
     })
 {
+    m_sync = new ProgressSync(this, session, database, [session] { return downloadAccount(*session); });
+    connect(m_sync, &ProgressSync::sessionsChanged, this, &Downloads::sessionSyncChanged);
+    connect(m_sync, &ProgressSync::changed, this, &Downloads::syncChanged);
+    connect(this, &Downloads::syncChanged, this, &Downloads::syncBooksChanged);
+    connect(this, &Downloads::changed, this, &Downloads::syncBooksChanged);
+    connect(m_session, &Session::ended, this, [this] {
+        m_downloadAccount.clear();
+    });
+
     // Logs the scanner's replies to requestLibraryScan()
     if (auto *platform = pocketbook::utilities::einkPlatform()) {
         platform->addHandlerForInkvewEvents([](int type, int, int) {
@@ -198,6 +215,7 @@ bool Downloads::remove(int bookId, const QString &kind)
             } else {
                 diagnostics::trace(QString("book %1 deleted from %2").arg(bookId).arg(path));
                 m_database->removeBookFile(path);
+                m_sync->removed(path);
                 folders.insert(QFileInfo(path).absolutePath());
             }
         }
@@ -258,6 +276,7 @@ void Downloads::download(const QVariantMap &book, int fileId)
     const int bookId = book.value("id").toInt();
     const QVariantMap file = fileToDownload(book, fileId);
     m_generation++;
+    m_downloadAccount = downloadAccount(*m_session);
     m_bookId = bookId;
     m_percent = 0;
     m_error.clear();
@@ -459,6 +478,18 @@ void Downloads::complete()
         m_database->saveBook(bookId, m_entry);
         for (const QString &path : m_saved)
             m_database->addBookFile(bookId, path);
+        if (m_tracks.size() == 1 && m_tracks.first().value("format").toString().toLower() == "epub"
+                && m_downloadAccount == downloadAccount(*m_session) && !m_downloadAccount.isEmpty()) {
+            const auto &path = m_saved.first();
+            m_database->recordEpubSource(path, m_downloadAccount, m_tracks.first().value("id").toInt());
+            QFile file(path);
+            if (file.size() > 0 && file.size() <= 16 * 1024 * 1024 && file.open(QIODevice::ReadOnly)) {
+                QCryptographicHash digest(QCryptographicHash::Sha256);
+                if (digest.addData(&file))
+                    m_database->saveReaderCheck(path, "download", "source",
+                        {{"sha256", QString::fromLatin1(digest.result().toHex())}});
+            }
+        }
     });
     diagnostics::trace(QString("book %1 saved as %2%3")
                          .arg(bookId)
@@ -593,6 +624,7 @@ bool Downloads::openWith(int bookId, const QString &format, const QString &app)
         return false;
     const QByteArray file = path.toUtf8();
     SetFileHandler(file.constData(), app.toUtf8().constData());
+    m_sync->opened(bookId, path);
     const int rc = openBook(file, "", OB_ADDTOLAST | OB_WITHRETURN);
     (rc < 0 ? diagnostics::log : diagnostics::trace)(QString("OpenBook %1 with %2 -> %3").arg(path, app).arg(rc));
     return true;
@@ -663,6 +695,65 @@ void Downloads::playWhenAdded()
     }
 }
 
+int Downloads::epubFileId(int bookId, const QString &path) const
+{
+    return m_database->epubFileId(bookId, path, downloadAccount(*m_session));
+}
+
+bool Downloads::syncSessions() const { return m_sync->sessionsEnabled; }
+void Downloads::setSyncSessions(bool enabled) { m_sync->enableSessions(enabled); }
+QString Downloads::syncSessionStatus() const { return m_sync->sessionStatus; }
+int Downloads::syncSessionCount() const { return m_sync->sessionCount; }
+int Downloads::syncSessionSeconds() const { return m_sync->sessionSeconds; }
+void Downloads::syncRetrySessions() { m_sync->retrySessions(); }
+
+// The association belongs to the device. Changing it never grants sync consent.
+QString Downloads::epubStartupStatus() const
+{
+    return EpubSetup(QString::fromUtf8(FLASHDIR)).status();
+}
+
+QString Downloads::setEpubStartup(bool enabled)
+{
+    const auto result = EpubSetup(QString::fromUtf8(FLASHDIR)).setEnabled(enabled);
+    diagnostics::log(QString("EPUB startup requested=%1 result=%2").arg(enabled).arg(result));
+    return result;
+}
+
+bool Downloads::syncEnabled() const { return m_sync->enabled; }
+QVariantList Downloads::syncBooks() const { return m_sync->books(); }
+QString Downloads::syncReason() const { return m_sync->display()->reason; }
+bool Downloads::syncLogging() const { return m_sync->logging(); }
+void Downloads::setSyncLogging(bool enabled) { m_sync->setLogging(enabled); }
+void Downloads::syncSelect(const QString &path) { m_sync->inspect(path); }
+QString Downloads::syncStatus() const { return m_sync->display()->status; }
+QString Downloads::syncTitle() const { return m_sync->display()->title; }
+QString Downloads::syncLocal() const { return m_sync->display()->local.cfi; }
+QString Downloads::syncRemote() const { return m_sync->display()->remote.cfi; }
+double Downloads::syncLocalPercent() const { return m_sync->display()->local.percentage; }
+double Downloads::syncRemotePercent() const { return m_sync->display()->remote.percentage; }
+bool Downloads::syncCanUpload() const { return m_sync->display()->canUpload(); }
+bool Downloads::syncCanOpenServer() const { return m_sync->display()->canOpen(); }
+void Downloads::setSyncEnabled(bool enabled) { m_sync->enable(enabled); }
+void Downloads::syncNow() { m_sync->refreshDisplay(); }
+void Downloads::syncUseLocal() { m_sync->display()->check(ProgressSync::Upload); }
+void Downloads::syncUseServer() { m_sync->display()->check(ProgressSync::Open); }
+
+#ifdef PBOOKORBIT_TESTS
+void Downloads::sampleReaderForTest() { m_sync->sampleForTest(); }
+
+void Downloads::scanForTest(const QHash<QString, QString> &positions)
+{
+    m_sync->library = [positions](QString *) { return positions; };
+    m_sync->scan();
+}
+
+void Downloads::setReaderDeviceForTest(std::function<readerdevice::Snapshot(const QString &)> device)
+{
+    m_sync->read = std::move(device);
+}
+#endif
+
 bool Downloads::open(int bookId, const QString &kind)
 {
     // The ebook, if both are present, and an audiobook's first track (its files are
@@ -689,6 +780,7 @@ bool Downloads::open(int bookId, const QString &kind)
             return addThenPlay(tracks);
         return play(path);
     }
+    m_sync->opened(bookId, path);
     // Adds it to the system's recent books, and returns here when the reader closes
     const int rc = openBook(path.toUtf8(), "", OB_ADDTOLAST | OB_WITHRETURN);
     (rc < 0 ? diagnostics::log : diagnostics::trace)(QString("OpenBook %1 -> %2").arg(path).arg(rc));

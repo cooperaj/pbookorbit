@@ -20,6 +20,7 @@ AppTestCase {
         mouseClick(bookRow("Dune"))
 
         expectOpenedInReader("/Books/Dune.epub")
+        compare(testApp.epubFileId(1, "Dune.epub"), -1, "a local path alone cannot identify a server file")
         expectNoText("Download")
     }
 

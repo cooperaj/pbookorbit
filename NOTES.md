@@ -390,3 +390,14 @@ it's untouched.
 **Qt version.** The firmware has Qt 6.10.3. The RK3566-6.11 SDK on GitHub (February 2026)
 has 6.8.2, so its compiled QML would be ignored (see Compiled QML); PocketBook's June 2026
 build of the same SDK has 6.10.3 and is the one releases use, so `qtquickcompiler` stays.
+
+## Native EPUB sync on InkPad Color 3
+
+On U743k3.6.10.2854, the native WebKit reader can restore a verified
+numeric EPUB CFI passed to `OpenBook2` as two arguments,
+`-force_read_position` and `pbr:/webkit?##epubcfi(...)`. A previously
+open reader may ignore a new target. The launch return code does not
+prove that the text is visible. The reader can save its position only
+after focus loss, and the Wi-Fi interface can still be offline on wake.
+See [device findings](docs/READER_FINDINGS.md) for the controls, the
+observed end-to-end result and the limits of the ARM tests.

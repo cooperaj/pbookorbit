@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
+        <file>epub-handler.sh</file>
         <file>qml/main.qml</file>
+        <file>qml/ReaderSyncPage.qml</file>
         <file>qml/AppHeader.qml</file>
         <file>qml/HeaderTitle.qml</file>
         <file>qml/IconButton.qml</file>

@@ -35,8 +35,11 @@ AppTestCase {
         compare(inkview.libraryScans, 1, "the system library is asked to find it")
         expectOnDevice("Dune", "epub")
 
+        compare(testApp.epubFileId(1, "Dune - Frank Herbert.epub"), 11)
         reopen()
         expectOnDevice("Dune", "epub")
+        compare(testApp.epubFileId(1, "Dune - Frank Herbert.epub"), 11)
+        compare(testApp.epubFileId(2, "Dune - Frank Herbert.epub"), -1)
     }
 
     function test_anAudiobookDownloadsToTheAudioBooksFolderAndPlays() {

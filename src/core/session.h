@@ -61,8 +61,10 @@ public:
 
     QString serverUrl() const { return m_serverUrl; }
     QString suggestedServer() const;
+    QString downloadAccount() const;
     QString username() const { return m_username; }
     bool signedIn() const { return m_signedIn; }
+    bool refreshing() const { return m_refreshing; }
     bool busy() const { return m_pending > 0; }
     bool online() const { return m_online; }
     bool networkConnected() const;
@@ -101,10 +103,14 @@ public:
     // Authenticated GET for a large file the caller streams. Refreshes the access token
     // first so it outlasts the download. The caller owns the reply.
     void startStream(const QString &path, std::function<void(QNetworkReply *)> onStarted,
-                     ErrorHandler onError);
+                     ErrorHandler onError, std::function<bool()> current = {});
     // Authenticated background request. Doesn't set busy.
     void request(const QByteArray &method, const QString &path, const QJsonDocument &body,
                  DataHandler onSuccess, ErrorHandler onError);
+    // Check current before each attempt, including after Wi-Fi or token refresh.
+    // A cancelled request reports status 0 and an empty message.
+    void guardedRequest(const QByteArray &method, const QString &path, const QJsonDocument &body,
+                        DataHandler onSuccess, ErrorHandler onError, std::function<bool()> current);
     // Authenticated request for a list, setting busy while it's in flight
     void callJson(const QByteArray &method, const QString &path, const QJsonDocument &body,
                   std::function<void(const QJsonDocument &)> onSuccess, FailedHandler onFailed);
@@ -152,14 +158,14 @@ private:
     // requests don't set busy.
     void send(const QByteArray &method, const QString &path, const QJsonDocument &body,
               DataHandler onSuccess, ErrorHandler onError, bool withToken = false,
-              bool quiet = false);
+              bool quiet = false, std::function<bool()> current = {});
     // send() once Wi-Fi is connected
     void sendNow(const QByteArray &method, const QString &path, const QJsonDocument &body,
                  DataHandler onSuccess, ErrorHandler onError, bool withToken, bool quiet);
     // Sends with the access token, refreshing and retrying once on a 401
     void call(const QByteArray &method, const QString &path, const QJsonDocument &body,
               DataHandler onSuccess, ErrorHandler onError, bool quiet = false,
-              bool retried = false);
+              bool retried = false, std::function<bool()> current = {});
     // Exchanges the refresh token for a new access token, then runs any queued callbacks
     void refreshSession(std::function<void()> then);
     void applyCredentials(const QJsonObject &credentials);

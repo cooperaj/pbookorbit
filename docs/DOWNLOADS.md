@@ -53,3 +53,11 @@ best candidate. An example is an older copy of a book whose file BookOrbit has s
 rewritten with new metadata, changing its hash and name. Unsure matches are only logged
 for now: the dialog says how many books it matched, and unsure ones count as not matched
 until there's a list to confirm them in (see TODO.md). See `src/core/bookfinder.h`.
+
+## Existing EPUBs and reading progress
+
+An existing download match is a candidate for [native sync](READER_SYNC.md).
+Use **Reading progress** to verify a previously unlinked copy. PBookOrbit
+can fetch a comparison copy and check the complete file without replacing
+the original. An ambiguous edition or mismatched content prevents sync.
+See [ADR-014](adr/014-native-epub-progress.md).

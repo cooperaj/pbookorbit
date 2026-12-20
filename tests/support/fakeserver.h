@@ -50,6 +50,7 @@ public:
     // fixture, match, fileName}: respond() for each, or respondFile() with fileName. status
     // is 200 when left out.
     Q_INVOKABLE void respondFrom(const QString &routes);
+    void respondBytes(const QString &path, const QByteArray &bytes, const QString &fileName);
     // Keeps requests to method and path waiting, unanswered, until release(), so a test can
     // act while a reply is on its way
     Q_INVOKABLE void hold(const QString &method, const QString &path);

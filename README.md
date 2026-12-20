@@ -37,6 +37,9 @@ one of the device's built-in apps rather than a port of something else.
   offers either.
 - It can find books you already had on the device (from KOReader's BookOrbit plugin, for
   example) and mark them as downloaded.
+- [Sync EPUB positions with BookOrbit](docs/READER_SYNC.md) in both directions
+  using the native reader on the InkPad Color 3 (U743k3.6.10.2854).
+  Enable reading time separately in **Reading progress**.
 - Works with night mode, and uses your BookOrbit accent colour.
 - Follows the system's text size, bold text, grey text contrast and OpenDyslexic font.
 - Adds its own tile to the applications screen, and shows up properly in the task
@@ -63,8 +66,8 @@ devices. Your BookOrbit
 account will need permission to download books.
 
 1. Download the zip for your device from a release: `RK3566` for the InkPad One, Verta and
-   Verta Color (the one for your firmware, 6.11 or 6.12), `B300` for the Era Color and
-   InkPad Color 2, `B288` for the others (6.10 or 6.11, as your firmware). Or build it
+   Verta Color (the one for your firmware, 6.11 or 6.12), `B300` for the Era Color,
+   InkPad Color 2 and InkPad Color 3, `B288` for the others (6.10 or 6.11, as your firmware). Or build it
    yourself (see below).
 2. Plug the PocketBook into your computer and unzip it into the device's `applications`
    folder. That gives `applications/pbookorbit.app` and `applications/pbookorbit/`.

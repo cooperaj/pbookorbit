@@ -6,6 +6,7 @@
 
 #include <inkview.h>
 #include <algorithm>
+#include <QCryptographicHash>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -187,6 +188,12 @@ void Session::request(const QByteArray &method, const QString &path, const QJson
     call(method, path, body, onSuccess, onError, true);
 }
 
+void Session::guardedRequest(const QByteArray &method, const QString &path, const QJsonDocument &body,
+                             DataHandler onSuccess, ErrorHandler onError, std::function<bool()> current)
+{
+    call(method, path, body, onSuccess, onError, true, false, current);
+}
+
 void Session::withLibrary(std::function<void(int libraryId)> then, ErrorHandler onError, bool quiet)
 {
     if (m_libraryId >= 0) {
@@ -298,15 +305,25 @@ void Session::callJson(const QByteArray &method, const QString &path, const QJso
 }
 
 void Session::call(const QByteArray &method, const QString &path, const QJsonDocument &body,
-                           DataHandler onSuccess, ErrorHandler onError, bool quiet, bool retried)
+                   DataHandler onSuccess, ErrorHandler onError, bool quiet, bool retried,
+                   std::function<bool()> current)
 {
+    if (current && !current()) {
+        onError(0, {});
+        return;
+    }
+
     // After a refresh: sent if it gave an access token. If not, it isn't tried again, or a
     // request waiting for a failed refresh would start another.
     const auto afterRefresh = [=]() {
+        if (current && !current()) {
+            onError(0, {});
+            return;
+        }
         if (!m_signedIn)
             return;
         if (!m_accessToken.isEmpty())
-            call(method, path, body, onSuccess, onError, quiet, retried);
+            call(method, path, body, onSuccess, onError, quiet, retried, current);
         else if (!m_online)
             onError(0, noConnection());
         else if (m_refreshStatus != 0)
@@ -332,15 +349,21 @@ void Session::call(const QByteArray &method, const QString &path, const QJsonDoc
     }
     send(method, path, body, onSuccess, [=](int status, const QString &message) {
         if (status == 401 && !retried) {
+            if (current && !current()) {
+                onError(0, {});
+                return;
+            }
             // Access tokens last about 15 minutes: get a new one and try once more
             refreshSession([=]() {
                 if (m_signedIn)
-                    call(method, path, body, onSuccess, onError, quiet, true);
+                    call(method, path, body, onSuccess, onError, quiet, true, current);
+                else if (current && !current())
+                    onError(0, {});
             });
             return;
         }
         onError(status, message);
-    }, true, quiet);
+    }, true, quiet, current);
 }
 
 void Session::refreshSession(std::function<void()> then)
@@ -428,9 +451,21 @@ void Session::failOffline(const ErrorHandler &onError)
     QTimer::singleShot(0, this, [onError]() { onError(0, noConnection()); });
 }
 
-void Session::startStream(const QString &path, std::function<void(QNetworkReply *)> onStarted,
-                                  ErrorHandler onError)
+QString Session::downloadAccount() const
 {
+    if (!signedIn() || serverUrl().isEmpty() || username().isEmpty())
+        return {};
+    const auto account = serverUrl().toUtf8() + '\0' + username().toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(account, QCryptographicHash::Sha256).toHex());
+}
+
+void Session::startStream(const QString &path, std::function<void(QNetworkReply *)> onStarted,
+                          ErrorHandler onError, std::function<bool()> current)
+{
+    if (current && !current()) {
+        onError(0, {});
+        return;
+    }
     if (m_refreshToken.isEmpty()) {
         onError(0, tr("Not signed in"));
         return;
@@ -440,6 +475,10 @@ void Session::startStream(const QString &path, std::function<void(QNetworkReply 
         return;
     }
     refreshSession([=]() {
+        if (current && !current()) {
+            onError(0, {});
+            return;
+        }
         if (!m_online) {
             onError(0, noConnection());
             return;
@@ -460,7 +499,8 @@ void Session::startStream(const QString &path, std::function<void(QNetworkReply 
 }
 
 void Session::send(const QByteArray &method, const QString &path, const QJsonDocument &body,
-                           DataHandler onSuccess, ErrorHandler onError, bool withToken, bool quiet)
+                   DataHandler onSuccess, ErrorHandler onError, bool withToken, bool quiet,
+                   std::function<bool()> current)
 {
     // Busy from the start, as reconnecting Wi-Fi can take seconds
     if (!quiet) {
@@ -469,16 +509,22 @@ void Session::send(const QByteArray &method, const QString &path, const QJsonDoc
     }
     // Reconnects Wi-Fi if it went idle
     whenNetwork([=](bool connected) {
-        if (!connected) {
-            diagnostics::trace(QString("%1 %2 -> no connection").arg(QString::fromLatin1(method), path));
-            if (!quiet) {
-                m_pending--;
-                emit busyChanged();
-            }
-            failOffline(onError);
+        const bool cancelled = current && !current();
+        if (connected && !cancelled) {
+            sendNow(method, path, body, onSuccess, onError, withToken, quiet);
             return;
         }
-        sendNow(method, path, body, onSuccess, onError, withToken, quiet);
+
+        if (!quiet) {
+            m_pending--;
+            emit busyChanged();
+        }
+        if (cancelled) {
+            onError(0, {});
+            return;
+        }
+        diagnostics::trace(QString("%1 %2 -> no connection").arg(QString::fromLatin1(method), path));
+        failOffline(onError);
     });
 }
 

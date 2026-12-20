@@ -29,6 +29,32 @@ static const char *SCHEMA = R"sql(
     );
     CREATE INDEX IF NOT EXISTS book_files_book_id ON book_files(book_id);
 
+    CREATE TABLE IF NOT EXISTS epub_sources (
+        path    TEXT PRIMARY KEY REFERENCES book_files(path) ON DELETE CASCADE,
+        account TEXT NOT NULL,
+        file_id INTEGER NOT NULL CHECK(file_id > 0)
+    ) WITHOUT ROWID;
+
+    CREATE TABLE IF NOT EXISTS reader_checks (
+        path TEXT NOT NULL REFERENCES epub_sources(path) ON DELETE CASCADE,
+        lab TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (json_valid(state)),
+        UNIQUE(path, lab, profile)
+    );
+
+    CREATE TABLE IF NOT EXISTS reader_sessions (
+        sequence INTEGER PRIMARY KEY,
+        path TEXT NOT NULL REFERENCES epub_sources(path) ON DELETE CASCADE,
+        account TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        payload TEXT NOT NULL CHECK (json_valid(payload)),
+        UNIQUE(account, session_id)
+    );
+    CREATE INDEX IF NOT EXISTS reader_sessions_account ON reader_sessions(account, sequence);
+    CREATE INDEX IF NOT EXISTS reader_sessions_path ON reader_sessions(path);
+
     CREATE TABLE IF NOT EXISTS book_details (
         id      INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
         data    TEXT NOT NULL CHECK (json_valid(data)),
@@ -225,6 +251,173 @@ int Database::updateBooks(const QList<QVariantMap> &entries)
 void Database::addBookFile(int bookId, const QString &path)
 {
     exec("INSERT OR REPLACE INTO book_files (path, book_id) VALUES (?, ?)", {path, bookId});
+}
+
+void Database::recordEpubSource(const QString &path, const QString &account, int fileId)
+{
+    if (!account.isEmpty() && fileId > 0)
+        exec("INSERT INTO epub_sources(path, account, file_id) VALUES (?, ?, ?)", {path, account, fileId});
+}
+
+bool Database::hasEpubSource(const QString &path) const
+{
+    if (auto *stmt = prepare("SELECT 1 FROM epub_sources WHERE path=?", {path})) {
+        const int result = sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+        return result != SQLITE_DONE;
+    }
+    return true;
+}
+
+QVariantList Database::syncFiles(const QString &account) const
+{
+    QVariantList rows;
+    static const char sql[] = "SELECT books.id, books.title, f.path, s.file_id FROM book_files f "
+        "JOIN books ON books.id=f.book_id LEFT JOIN epub_sources s ON s.path=f.path "
+        "WHERE (s.account=? OR s.path IS NULL) AND f.path LIKE '%.epub' ORDER BY books.title COLLATE NOCASE";
+    if (auto *stmt = prepare(sql, {account})) {
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            rows.append(QVariantMap{{"bookId", sqlite3_column_int(stmt, 0)}, {"title", columnText(stmt, 1)},
+                                    {"path", columnText(stmt, 2)}, {"fileId", sqlite3_column_int(stmt, 3)}});
+        }
+        sqlite3_finalize(stmt);
+    }
+    return rows;
+}
+
+int Database::epubFileId(int bookId, const QString &path, const QString &account) const
+{
+    static const char sql[] = "SELECT file_id FROM epub_sources JOIN book_files USING(path) "
+                              "WHERE book_id = ? AND path = ? AND account = ?";
+    int id = -1;
+    if (sqlite3_stmt *statement = prepare(sql, {bookId, path, account})) {
+        if (sqlite3_step(statement) == SQLITE_ROW)
+            id = sqlite3_column_int(statement, 0);
+        sqlite3_finalize(statement);
+    }
+    return id;
+}
+
+QVariantList Database::pendingReaders(const QString &account, const QString &lab) const
+{
+    static const char sql[] = "SELECT DISTINCT book_id, path FROM reader_checks r JOIN epub_sources USING(path) "
+        "JOIN book_files USING(path) WHERE account=? AND lab=? AND json_extract(state,'$.status')='pending'";
+    QVariantList result;
+    if (auto *stmt = prepare(sql, {account, lab})) {
+        while (sqlite3_step(stmt) == SQLITE_ROW)
+            result.append(QVariantMap{{"bookId", sqlite3_column_int(stmt, 0)}, {"path", columnText(stmt, 1)}});
+        sqlite3_finalize(stmt);
+    }
+    return result;
+}
+
+QVariantMap Database::readerTarget(const QString &account, const QString &lab) const
+{
+    static const char sql[] = "SELECT book_id, path FROM reader_checks r JOIN epub_sources USING(path) "
+                              "JOIN book_files USING(path) WHERE account=? AND lab=? ORDER BY r.rowid DESC LIMIT 1";
+    QVariantMap result;
+    if (auto *stmt = prepare(sql, {account, lab})) {
+        if (sqlite3_step(stmt) == SQLITE_ROW)
+            result = {{"bookId", sqlite3_column_int(stmt, 0)}, {"path", columnText(stmt, 1)}};
+        sqlite3_finalize(stmt);
+    }
+    return result;
+}
+
+QVariantMap Database::readerCheck(const QString &path, const QString &lab, const QString &profile) const
+{
+    static const char sql[] = "SELECT state FROM reader_checks WHERE path=? AND lab=? AND profile=?";
+    QVariantMap result;
+    if (auto *stmt = prepare(sql, {path, lab, profile})) {
+        if (sqlite3_step(stmt) == SQLITE_ROW)
+            result = QJsonDocument::fromJson(columnText(stmt, 0).toUtf8()).object().toVariantMap();
+        sqlite3_finalize(stmt);
+    }
+    return result;
+}
+
+bool Database::saveReaderCheck(const QString &path, const QString &lab, const QString &profile,
+                               const QVariantMap &state)
+{
+    static const char sql[] = "INSERT OR REPLACE INTO reader_checks(path,lab,profile,state) VALUES(?,?,?,?)";
+    exec(sql, {path, lab, profile, json(state)});
+    return readerCheck(path, lab, profile) == state;
+}
+
+bool Database::enqueueSession(const QString &account, const QString &path, const QString &profile,
+                              const QVariantMap &payload)
+{
+    const auto id = payload.value("sessionId");
+    if (account.isEmpty() || path.isEmpty() || profile.isEmpty() || id.typeId() != QMetaType::QString
+        || id.toString().trimmed().isEmpty())
+        return false;
+
+    // Checking ownership and inserting in one statement also rejects a removed download.
+    static const char sql[] =
+        "INSERT INTO reader_sessions(path, account, profile, session_id, payload) "
+        "SELECT path, account, ?3, ?4, ?5 FROM epub_sources WHERE account=?1 AND path=?2 "
+        "ON CONFLICT(account, session_id) DO NOTHING";
+    auto *stmt = prepare(sql, {account, path, profile, id, json(payload)});
+    if (!stmt)
+        return false;
+    const bool inserted = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(m_db) == 1;
+    sqlite3_finalize(stmt);
+    return inserted;
+}
+
+bool Database::updatePendingSession(const QString &account, const QString &sessionId, const QVariantMap &payload)
+{
+    const auto id = payload.value("sessionId");
+    if (account.isEmpty() || sessionId.trimmed().isEmpty() || id.typeId() != QMetaType::QString
+        || id.toString() != sessionId)
+        return false;
+
+    // One atomic update preserves queue order and cannot recreate a removed session.
+    static const char sql[] = "UPDATE reader_sessions SET payload=? WHERE account=? AND session_id=?";
+    auto *stmt = prepare(sql, {json(payload), account, sessionId});
+    if (!stmt)
+        return false;
+    const bool updated = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(m_db) == 1;
+    sqlite3_finalize(stmt);
+    return updated;
+}
+
+QVariantList Database::pendingSessions(const QString &account) const
+{
+    static const char sql[] =
+        "SELECT q.path, q.profile, f.book_id, s.file_id, q.payload FROM reader_sessions q "
+        "JOIN epub_sources s ON s.path=q.path AND s.account=q.account "
+        "JOIN book_files f ON f.path=q.path WHERE q.account=? ORDER BY q.sequence";
+    auto *stmt = prepare(sql, {account});
+    if (!stmt)
+        return {};
+
+    QVariantList rows;
+    int rc;
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        const auto payload = QJsonDocument::fromJson(columnText(stmt, 4).toUtf8()).object().toVariantMap();
+        rows.append(QVariantMap{{"path", columnText(stmt, 0)}, {"profile", columnText(stmt, 1)},
+                                {"bookId", sqlite3_column_int(stmt, 2)}, {"fileId", sqlite3_column_int(stmt, 3)},
+                                {"payload", payload}});
+    }
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE ? rows : QVariantList{};
+}
+
+bool Database::removeSession(const QString &account, const QString &sessionId)
+{
+    static const char sql[] = "DELETE FROM reader_sessions WHERE account=? AND session_id=?";
+    auto *stmt = prepare(sql, {account, sessionId});
+    if (!stmt)
+        return false;
+    const bool removed = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(m_db) == 1;
+    sqlite3_finalize(stmt);
+    return removed;
+}
+
+void Database::clearSessions(const QString &account)
+{
+    exec("DELETE FROM reader_sessions WHERE account=?", {account});
 }
 
 void Database::removeBookFile(const QString &path)

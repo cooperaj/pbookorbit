@@ -127,3 +127,10 @@
 - Series and author cover versions (in BookOrbit after 3.12): `coverVersionByBookId` on
   series and `coverVersion` on authors. Once released, take series cover versions from
   them rather than the series' books (formats still need the lookup).
+
+## Native EPUB sync
+
+- [ ] Investigate the difference between session and server deltas with
+  the same verified file and both resolved endpoints.
+- [ ] Check cancellation and repeated wake without a web change on the
+  InkPad. See [device observations](docs/READER_FINDINGS.md).
