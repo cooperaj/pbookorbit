@@ -1,5 +1,4 @@
 import QtQuick
-import "night.js" as Night
 import "units.js" as Units
 
 // Footer for switching views, modelled on Libby on an Era Color: a full-width line, then
@@ -45,10 +44,12 @@ Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: tab.modelData.icon ?? ""
                     }
+                    // Line art like the theme icons, so it inverts with the page in
+                    // night mode. Not through Night.image, which keeps colours.
                     Image {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: source != ""
-                        source: Night.image(tab.modelData.image ?? "")
+                        source: tab.modelData.image ?? ""
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
