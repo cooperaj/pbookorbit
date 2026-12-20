@@ -100,10 +100,9 @@ function openWithTarget(book, downloads, kind) {
 // most recent first, then ebooks before audiobooks, newest first. Each is {bookId, label,
 // formats}, labelled as BookOrbit does: its edition name, else an audiobook's narrator,
 // else publisher and year, else its library, with the library added where two would read
-// the same.
-function editions(linkedBooks, ownIds) {
-    const audioFormats = ["m4b", "mp3", "m4a", "opus", "ogg", "flac"]   // as formats.h
-    const audioOnly = e => (e.formats || []).length > 0 && e.formats.every(f => audioFormats.indexOf(f) >= 0)
+// the same. isAudioFormat(format) says whether a format is an audiobook's.
+function editions(linkedBooks, ownIds, isAudioFormat) {
+    const audioOnly = e => (e.formats || []).length > 0 && e.formats.every(isAudioFormat)
     const others = (linkedBooks || []).filter(e => ownIds.indexOf(e.bookId) < 0)
 
     const base = e => {

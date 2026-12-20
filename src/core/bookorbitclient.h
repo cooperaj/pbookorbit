@@ -3,6 +3,7 @@
 #include "core/booklists.h"
 #include "core/bookrecords.h"
 #include "core/details.h"
+#include "core/formats.h"
 #include "core/groupdetails.h"
 #include "core/grouplists.h"
 #include "core/listfilter.h"
@@ -63,6 +64,12 @@ public:
     Q_INVOKABLE QVariantList formatFiles(const QVariantMap &book) const
     {
         return bookrecords::formatFiles(book);
+    }
+
+    // Whether a format is an audiobook's, such as "m4b"
+    Q_INVOKABLE bool isAudioFormat(const QString &format) const
+    {
+        return ::isAudioFormat(format);
     }
 
     // A book's row as the lists show it, from its details (GET /books/:id), for a book

@@ -127,7 +127,8 @@ InfoPage {
         return files
     }
     // Other editions, from the described record's details (see Books.editions())
-    readonly property var editions: Books.editions(details.linkedBooks, records.map(r => r.id))
+    readonly property var editions: Books.editions(details.linkedBooks, records.map(r => r.id),
+                                                  f => bookOrbit.isAudioFormat(f))
     // Files on the device, shown as the system shows them: "Internal
     // memory/Books/Dune.epub"
     readonly property var devicePaths: {
@@ -287,7 +288,7 @@ InfoPage {
     StyledText {
         objectName: "editionsHeading"
         visible: page.editions.length > 0
-        text: "Other editions"
+        text: qsTr("Other editions")
         size: Units.body
         font.bold: true
         font.capitalization: Font.AllUppercase
