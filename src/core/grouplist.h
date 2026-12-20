@@ -86,9 +86,9 @@ signals:
     void libraryIdChanged();
 
 protected:
-    // The books a lookup has found for a row so far: each book's formats by its companion
-    // key, so a separate ebook and audiobook count once, and for an author the series each
-    // is in
+    // The books a lookup has found for a row so far: each book's formats by its work (see
+    // bookrecords::workKey), so linked editions count once, and for an author the series
+    // each is in
     struct FoundBooks {
         QHash<QString, QStringList> formatsOf;
         QHash<QString, QStringList> seriesOf;

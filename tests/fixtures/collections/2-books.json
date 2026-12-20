@@ -43,7 +43,21 @@
           "role": "primary",
           "sizeBytes": 1950000
         }
-      ]
+      ],
+      "linked": {
+        "groupId": 5,
+        "books": [
+          {
+            "bookId": 7,
+            "libraryId": 1,
+            "formats": [
+              "m4b"
+            ],
+            "mediaKind": "audiobook"
+          }
+        ],
+        "memberCount": 2
+      }
     },
     {
       "id": 7,
@@ -65,7 +79,21 @@
           "role": "primary",
           "sizeBytes": 1950000
         }
-      ]
+      ],
+      "linked": {
+        "groupId": 5,
+        "books": [
+          {
+            "bookId": 5,
+            "libraryId": 1,
+            "formats": [
+              "epub"
+            ],
+            "mediaKind": "ebook"
+          }
+        ],
+        "memberCount": 2
+      }
     }
   ],
   "total": 3,

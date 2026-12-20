@@ -167,6 +167,14 @@ def main():
             "total": len(SERIES)})},
     ]
 
+    authors = sorted({b["author"] for b in BOOKS}, key=lambda a: a.split()[-1])
+    routes.append({"method": "GET", "path": API + "/authors", "fixture": write("authors.json", {"items": [
+        {"id": i, "name": a, "sortName": ", ".join(reversed(a.rsplit(" ", 1))),
+         "bookCount": len(members), "workCount": len(folded(members)),
+         "lastAddedAt": "2026-01-03 10:00:00+00", "imageUrl": None}
+        for i, a in enumerate(authors, 1) for members in [[b for b in BOOKS if b["author"] == a]]],
+        "total": len(authors)})})
+
     def lists(path, name, books, match=None, jump=True):
         for fold in (False, True):
             shown = folded(books) if fold else books

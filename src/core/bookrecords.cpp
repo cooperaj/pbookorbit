@@ -48,17 +48,15 @@ QStringList words(const QString &text)
     return text.split(notWord, Qt::SkipEmptyParts);
 }
 
-QString companionKey(const QVariantMap &book)
-{
-    const QStringList authors = book.value("authors").toStringList();
-    return looseText(book.value("title").toString()) + '\n'
-           + (authors.isEmpty() ? QString() : looseText(authors.first()));
-}
-
 QString workKey(const QVariantMap &book)
 {
     const QVariant group = book.value("linked").toMap().value("groupId");
     return group.isNull() ? "book:" + book.value("id").toString() : "link:" + group.toString();
+}
+
+int workCount(const QVariantMap &group)
+{
+    return group.value(group.contains("workCount") ? "workCount" : "bookCount").toInt();
 }
 
 QList<QVariantMap> bookFiles(const QVariantMap &book)

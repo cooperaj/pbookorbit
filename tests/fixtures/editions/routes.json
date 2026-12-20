@@ -20,6 +20,11 @@
     "fixture": "editions/series.json"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/authors",
+    "fixture": "editions/authors.json"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/libraries/1/books",
     "fixture": "editions/books.json"

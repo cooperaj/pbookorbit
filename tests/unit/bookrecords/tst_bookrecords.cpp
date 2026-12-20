@@ -28,26 +28,6 @@ class TestBookRecords : public QObject
     }
 
 private slots:
-    // Records spell titles and names differently, but are still the same book
-    void sameBookDespitePunctuation_data()
-    {
-        QTest::addColumn<QString>("title");
-        QTest::addColumn<QString>("author");
-        QTest::addColumn<bool>("same");
-        QTest::newRow("curly apostrophe") << "Carl’s Doomsday Scenario" << "Matt Dinniman" << true;
-        QTest::newRow("spaced initials") << "Carl's Doomsday Scenario" << "Matt  Dinniman" << true;
-        QTest::newRow("other title") << "The Dungeon Anarchist's Cookbook" << "Matt Dinniman" << false;
-        QTest::newRow("other author") << "Carl's Doomsday Scenario" << "Someone Else" << false;
-    }
-    void sameBookDespitePunctuation()
-    {
-        QFETCH(QString, title);
-        QFETCH(QString, author);
-        QFETCH(bool, same);
-        const QVariantMap book = record(1, "Carl's Doomsday Scenario", "Matt Dinniman", {});
-        QCOMPARE(companionKey(record(2, title, author, {})) == companionKey(book), same);
-    }
-
     // Only the book's own files count, the main format first
     void bookFilesSkipCoversAndPutThePrimaryFirst()
     {
@@ -110,6 +90,13 @@ private slots:
 
         QCOMPARE(workKey(linked), QString("link:7"));
         QCOMPARE(workKey(record(2, "Dune", "Frank Herbert", {})), QString("book:2"));
+    }
+
+    // Linked editions count once where the server says how many works there are
+    void groupsCountWorks()
+    {
+        QCOMPARE(workCount({{"bookCount", 6}, {"workCount", 1}}), 1);
+        QCOMPARE(workCount({{"bookCount", 6}}), 6);
     }
 
     // A row shows its linked editions' formats, and the kinds only they have as versions to

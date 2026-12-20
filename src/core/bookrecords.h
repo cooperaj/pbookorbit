@@ -27,11 +27,12 @@ QString looseText(const QString &text);
 // The words of some text, without the punctuation around and inside them
 QStringList words(const QString &text);
 
-// Identifies records of the same book: loose title plus first author
-QString companionKey(const QVariantMap &book);
 // Identifies a work: "link:<groupId>" for a book BookOrbit links to other editions,
 // otherwise "book:<id>"
 QString workKey(const QVariantMap &book);
+// A series', author's or collection's number of works, its linked editions counted once:
+// workCount where the server sends it, else bookCount
+int workCount(const QVariantMap &group);
 
 // A record's book files, primary first: those with a format and the role "primary" or
 // "content" (the same book in another format). Cover, metadata and supplement files are

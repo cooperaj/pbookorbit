@@ -70,6 +70,22 @@ audiobooks() {
     stop
 }
 
+# Series, with each series' count of works
+series() {
+    start
+    tap 390 790 6
+    shot series
+    stop
+}
+
+# Authors, with each author's count of works
+authors() {
+    start
+    tap 540 790 6
+    shot authors
+    stop
+}
+
 # Series, then Dune: a view of every library
 series_books() {
     start
@@ -89,7 +105,7 @@ book_info() {
 }
 
 screens=("$@")
-[ ${#screens[@]} -gt 0 ] || screens=(library series-books book-info audiobooks)
+[ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info audiobooks)
 for screen in "${screens[@]}"; do
     "${screen//-/_}"
 done

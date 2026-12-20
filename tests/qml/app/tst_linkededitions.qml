@@ -67,10 +67,61 @@ AppTestCase {
         compare(asked("/api/v1/books/query").length, 0, "no other request for them")
     }
 
+    // Series, authors and collections count a work's editions once, before their books are
+    // looked up (the server's workCount) and after
+    function test_seriesCountWorks() {
+        openEditions()
+        bookRow("Dune")
+
+        tap("SeriesTab")
+
+        tryVerify(() => groupRows("seriesPage") === "Dune (1), Dungeon Crawler Carl (1), Hyperion Cantos (1)",
+                  5000, groupRows("seriesPage"))
+        const dune = find("seriesPage").list.itemAtIndex(0)
+        tryVerify(() => dune.group.formats.length > 0, 5000, "its books looked up")
+        compare(groupRows("seriesPage"), "Dune (1), Dungeon Crawler Carl (1), Hyperion Cantos (1)")
+    }
+
+    function test_authorsCountWorks() {
+        openEditions()
+        bookRow("Dune")
+
+        tap("AuthorsTab")
+
+        const herbert = groupRow("authorsPage", "Frank Herbert")
+        compare(herbert.group.bookCount, 1, "six editions, one work")
+        tryVerify(() => herbert.group.formats.length > 0, 5000, "their books looked up")
+        compare(herbert.group.bookCount, 1, "still one")
+        compare(groupRow("authorsPage", "Matt Dinniman").group.bookCount, 1, "an ebook and its audiobook")
+    }
+
+    // A collection has no workCount, so its count is right once its books are looked up
+    function test_collectionsCountWorks() {
+        fakeServer.respond("GET", "/api/v1/collections", 200, "collections/list.json")
+        fakeServer.respond("POST", "/api/v1/collections/2/books/query", 200, "editions/books.json")
+        openEditions()
+        bookRow("Dune")
+
+        tap("CollectionsTab")
+
+        tryVerify(() => groupRows("collectionsPage").indexOf("Classics (4)") >= 0, 5000,
+                  "eight records, four works: " + groupRows("collectionsPage"))
+    }
+
+    function test_offlineSeriesCountDownloadedEditionsOnce() {
+        const books = [edition(1, "Dune.epub"), edition(41, "Dune 50th.epub")]
+        open(savedSession, {offline: true, books: books})
+        tryCompare(find("bookList"), "count", 1)
+
+        tap("SeriesTab")
+
+        tryVerify(() => groupRows("seriesPage") === "Dune (1)", 5000, groupRows("seriesPage"))
+    }
+
     // Offline, downloaded editions of a work are one row: the one last opened, else
     // BookOrbit's lead edition, else the lowest id
     function edition(id, file, details) {
-        return {id: id, libraryId: 1, title: "Dune", authors: ["Frank Herbert"], file: file,
+        return {id: id, libraryId: 1, title: "Dune", authors: ["Frank Herbert"], seriesName: "Dune", file: file,
                 files: [{id: id * 10 + 1, format: "epub", role: "primary", sizeBytes: 1000}],
                 linked: {groupId: 7, memberCount: 3, books: []}, details: details || {}}
     }

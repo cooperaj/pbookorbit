@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "Matt Dinniman",
+      "sortName": "Dinniman, Matt",
+      "bookCount": 2,
+      "workCount": 1,
+      "lastAddedAt": "2026-01-03 10:00:00+00",
+      "imageUrl": null
+    },
+    {
+      "id": 2,
+      "name": "Frank Herbert",
+      "sortName": "Herbert, Frank",
+      "bookCount": 6,
+      "workCount": 1,
+      "lastAddedAt": "2026-01-03 10:00:00+00",
+      "imageUrl": null
+    },
+    {
+      "id": 3,
+      "name": "Dan Simmons",
+      "sortName": "Simmons, Dan",
+      "bookCount": 1,
+      "workCount": 1,
+      "lastAddedAt": "2026-01-03 10:00:00+00",
+      "imageUrl": null
+    },
+    {
+      "id": 4,
+      "name": "Andy Weir",
+      "sortName": "Weir, Andy",
+      "bookCount": 1,
+      "workCount": 1,
+      "lastAddedAt": "2026-01-03 10:00:00+00",
+      "imageUrl": null
+    }
+  ],
+  "total": 4
+}
