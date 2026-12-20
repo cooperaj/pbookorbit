@@ -48,22 +48,6 @@ private slots:
         QCOMPARE(companionKey(record(2, title, author, {})) == companionKey(book), same);
     }
 
-    // The server is asked for every title word and the author's longest name
-    void companionsAreSearchedByTitleWordsAndAuthor()
-    {
-        const QJsonObject filter = companionsFilter({record(1, "Carl’s Doomsday", "S.A. Corey", {})});
-
-        const QJsonObject match = filter.value("rules").toArray().first().toObject();
-        QCOMPARE(filter.value("join").toString(), QString("OR"));
-        QCOMPARE(match.value("join").toString(), QString("AND"));
-        QStringList values;
-        for (const QJsonValue &rule : match.value("rules").toArray()) {
-            const QJsonValue value = rule.toObject().value("value");
-            values.append(value.isArray() ? value.toArray().first().toString() : value.toString());
-        }
-        QCOMPARE(values, (QStringList{"Carl", "s", "Doomsday", "Corey"}));
-    }
-
     // Only the book's own files count, the main format first
     void bookFilesSkipCoversAndPutThePrimaryFirst()
     {
@@ -118,48 +102,67 @@ private slots:
         QCOMPARE(formatFiles(book).first().toMap().value("sizeBytes").toLongLong(), qint64(6000));
     }
 
-    // An audiobook record merged with its ebook reads like the ebook, and hides when asked
-    void audiobookMergedWithItsEbook_data()
+    // Linked editions are one work, whatever their titles; other books are their own
+    void workIsTheLinkGroupElseTheBook()
     {
-        QTest::addColumn<bool>("hideAudio");
-        QTest::newRow("shown") << false;
-        QTest::newRow("hidden") << true;
-    }
-    void audiobookMergedWithItsEbook()
-    {
-        QFETCH(bool, hideAudio);
-        QVariantMap audio = row(record(1, "T", "A", {file(1, "m4b", "primary")}));
-        const QVariantMap ebook = record(2, "T", "A", {file(2, "epub", "primary")});
+        QVariantMap linked = record(1, "Dune", "Frank Herbert", {});
+        linked.insert("linked", QVariantMap{{"groupId", 7}});
 
-        addCompanions(audio, {ebook}, hideAudio);
-
-        QCOMPARE(kinds(audio.value("variants").toList()), (QStringList{"ebook", "audiobook"}));
-        QCOMPARE(audio.value("formats").toStringList(), (QStringList{"epub", "m4b"}));
-        QCOMPARE(audio.value("hidden").toBool(), hideAudio);
+        QCOMPARE(workKey(linked), QString("link:7"));
+        QCOMPARE(workKey(record(2, "Dune", "Frank Herbert", {})), QString("book:2"));
     }
 
-    // An ebook row is never hidden for its audiobook
-    void ebookStaysShown()
+    // A row shows its linked editions' formats, and the kinds only they have as versions to
+    // look up, from the list's library only unless it lists every library
+    void rowHasLinkedEditions_data()
     {
-        QVariantMap ebook = row(record(2, "T", "A", {file(2, "epub", "primary")}));
+        QTest::addColumn<int>("libraryId");
+        QTest::addColumn<QStringList>("formats");
+        QTest::addColumn<QVariantList>("audiobookIds");
+        QTest::newRow("its library") << 1 << QStringList{"epub", "pdf", "m4b"} << QVariantList{21};
+        QTest::newRow("every library") << -1 << QStringList{"epub", "pdf", "m4b", "mp3"} << QVariantList{21, 40};
+    }
+    void rowHasLinkedEditions()
+    {
+        QFETCH(int, libraryId);
+        QFETCH(QStringList, formats);
+        QFETCH(QVariantList, audiobookIds);
+        QVariantMap book = record(1, "T", "A", {file(11, "epub", "primary")});
+        const auto edition = [](int id, int library, const QStringList &formats) {
+            return QVariantMap{{"bookId", id}, {"libraryId", library}, {"formats", formats}};
+        };
+        book.insert("linked", QVariantMap{{"groupId", 7}, {"books", QVariantList{
+            edition(21, 1, {"m4b"}), edition(40, 2, {"mp3"}), edition(42, 1, {"pdf"}),
+        }}});
 
-        addCompanions(ebook, {record(1, "T", "A", {file(1, "m4b", "primary")})}, true);
+        const QVariantMap shown = row(book, {}, libraryId);
 
-        QVERIFY(!ebook.value("hidden").toBool());
+        QCOMPARE(shown.value("formats").toStringList(), formats);
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
+        QCOMPARE(variants.first().toMap().value("fileId").toInt(), 11);
+        const QVariantMap audiobook = variants.last().toMap();
+        QCOMPARE(audiobook.value("editionIds").toList(), audiobookIds);
+        QCOMPARE(audiobook.value("bookId"), audiobookIds.first());
+        QCOMPARE(audiobook.value("format").toString(), QString("m4b"));
+        QVERIFY(!audiobook.contains("fileId"));
     }
 
-    // An audiobook hides only when its ebook is among the listed ids
-    void pairsHideOnlyWhenTheEbookIsListed()
+    // A downloaded edition's version replaces the one still to be looked up
+    void editionOnTheDeviceFillsInItsVersion()
     {
-        const QVariantMap ebook = record(2, "T", "A", {file(2, "epub", "primary")});
-        const QVariantList rows{row(record(1, "T", "A", {file(1, "m4b", "primary")}))};
-        QVariantList merged = rows;
+        QVariantMap book = record(1, "T", "A", {file(11, "epub", "primary")});
+        book.insert("linked", QVariantMap{{"groupId", 7}, {"books", QVariantList{
+            QVariantMap{{"bookId", 21}, {"libraryId", 1}, {"formats", QStringList{"m4b"}}},
+        }}});
+        QVariantMap shown = row(book);
 
-        hideListedPairs(merged, rows, {{0, {ebook}}}, {3});
-        QVERIFY(!merged.first().toMap().value("hidden").toBool());
+        addEditions(shown, {record(21, "T", "A", {file(211, "m4b", "primary")})});
 
-        hideListedPairs(merged, rows, {{0, {ebook}}}, {2});
-        QVERIFY(merged.first().toMap().value("hidden").toBool());
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
+        QCOMPARE(variants.last().toMap().value("fileId").toInt(), 211);
+        QCOMPARE(shown.value("formats").toStringList(), (QStringList{"epub", "m4b"}));
     }
 
     // The third line of a book's row

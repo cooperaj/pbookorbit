@@ -97,12 +97,12 @@ InfoPage {
     readonly property var records: Books.records(book)
     // Whether there's an ebook and an audiobook to switch between
     readonly property bool hasKinds: {
-        const kinds = (book.variants || []).map(v => v.kind)
+        const kinds = Books.knownVersions(book).map(v => v.kind)
         return kinds.indexOf("ebook") >= 0 && kinds.indexOf("audiobook") >= 0
     }
     // The chosen version, as in DownloadDialog's options, or null if the book has no file
     readonly property var version: {
-        const versions = book.variants || []
+        const versions = Books.knownVersions(book)
         return (hasKinds ? versions.find(v => v.kind === kind) : versions[0]) || null
     }
     // The record described: the chosen version's, which may be the book's own

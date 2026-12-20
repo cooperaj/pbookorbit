@@ -45,7 +45,7 @@ UiTestCase {
         return Object.assign({
             loaded: true, id: 1, title: "A Book", authors: ["A. Writer"], statusText: "",
             seriesText: "", hasCover: false, coverVersion: "", sectionStart: false,
-            sectionLabel: "", variants: [], formats: ["epub"], hidden: false,
+            sectionLabel: "", variants: [], formats: ["epub"],
         }, fields)
     }
 
@@ -82,14 +82,6 @@ UiTestCase {
 
         compare(clicks.count, 0)
         compare(holds.count, 0)
-    }
-
-    // An audiobook record whose ebook row stands in for it
-    function test_hiddenRowTakesNoSpace() {
-        const row = show([book({hidden: true}), book({id: 4})])
-
-        compare(row.height, 0)
-        verify(!row.visible)
     }
 
     // Its downloads say which formats are on the device

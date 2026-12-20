@@ -53,7 +53,7 @@ def media_kind(formats):
 
 
 def files(book):
-    return [{"id": book["id"] * 10 + n, "format": f, "role": "primary" if n == 1 else "alternate",
+    return [{"id": book["id"] * 10 + n, "format": f, "role": "primary" if n == 1 else "content",
              "sizeBytes": SIZES[f], "filename": f"{book['title']} - {book['author']}.{f}"}
             for n, f in enumerate(book["formats"], 1)]
 
@@ -67,7 +67,7 @@ def item(book):
         "id": book["id"], "libraryId": book["library"], "title": book["title"],
         "authors": [book["author"]], "seriesName": book.get("series"),
         "seriesIndex": 1 if "series" in book else None, "hasCover": True,
-        "readingProgress": book.get("progress"), "readStatus": "reading" if "progress" in book else None,
+        "readingProgress": book.get("progress"), "readStatus": {"status": "reading"} if "progress" in book else None,
         "addedAt": "2026-01-03T10:00:00.000Z",
         "files": [{k: f[k] for k in ("id", "format", "role", "sizeBytes")} for f in files(book)],
     }

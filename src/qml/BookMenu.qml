@@ -80,7 +80,7 @@ Item {
         visible = true
     }
 
-    // Rows above can still change height (e.g. a companion lookup hiding one)
+    // Where the row and its list are on screen now
     function placeRow() {
         if (!shownRow || !shownList)
             return

@@ -79,7 +79,9 @@
       "seriesIndex": 1,
       "hasCover": true,
       "readingProgress": 30,
-      "readStatus": "reading",
+      "readStatus": {
+        "status": "reading"
+      },
       "addedAt": "2026-01-03T10:00:00.000Z",
       "files": [
         {

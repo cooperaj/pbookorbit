@@ -60,6 +60,16 @@ library() {
     stop
 }
 
+# The Audiobooks library, chosen from the library menu. The choice is saved, so it goes
+# last.
+audiobooks() {
+    start
+    tap 120 152
+    tap 156 331
+    shot audiobooks
+    stop
+}
+
 # Series, then Dune: a view of every library
 series_books() {
     start
@@ -72,14 +82,14 @@ series_books() {
 # Dune's Book info, from the library's menu for it
 book_info() {
     start
-    hold 256 320
-    tap 420 313 4
+    hold 256 230
+    tap 420 222 4
     shot book-info
     stop
 }
 
 screens=("$@")
-[ ${#screens[@]} -gt 0 ] || screens=(library series-books book-info)
+[ ${#screens[@]} -gt 0 ] || screens=(library series-books book-info audiobooks)
 for screen in "${screens[@]}"; do
     "${screen//-/_}"
 done

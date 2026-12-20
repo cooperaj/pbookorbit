@@ -55,30 +55,10 @@ QString companionKey(const QVariantMap &book)
            + (authors.isEmpty() ? QString() : looseText(authors.first()));
 }
 
-// Titles containing each word, and an author containing the first author's longest word.
-// Punctuation is dropped since records spell it differently ("Carl’s"/"Carl's").
-QJsonObject companionsFilter(const QVariantList &books)
+QString workKey(const QVariantMap &book)
 {
-    QJsonArray matches;
-    for (const QVariant &value : books) {
-        const QVariantMap book = value.toMap();
-        const QString title = book.value("title").toString();
-        QJsonArray match;
-        for (const QString &word : words(title))
-            match.append(rule("title", "contains", word));
-        if (match.isEmpty())
-            match.append(rule("title", "eq", title));
-
-        QString authorWord;
-        for (const QString &word : words(book.value("authors").toStringList().value(0))) {
-            if (word.length() > authorWord.length())
-                authorWord = word;
-        }
-        if (!authorWord.isEmpty())
-            match.append(rule("author", "includesAny", QJsonArray{authorWord}));
-        matches.append(group("AND", match));
-    }
-    return group("OR", matches);
+    const QVariant group = book.value("linked").toMap().value("groupId");
+    return group.isNull() ? "book:" + book.value("id").toString() : "link:" + group.toString();
 }
 
 QList<QVariantMap> bookFiles(const QVariantMap &book)
@@ -172,58 +152,76 @@ QVariantList formatFiles(const QVariantMap &book)
     return files;
 }
 
-void addCompanions(QVariantMap &row, const QList<QVariantMap> &companions, bool hideAudio)
+// Ebook versions first: a downloaded ebook opens before its audiobook. The formats follow,
+// so an audiobook's row reads like its ebook's.
+static void ebooksFirst(QVariantList &variants, QStringList &formats)
 {
-    QVariantList variants = row.value("variants").toList();
-    QStringList formats = row.value("formats").toStringList();
-    QStringList kinds;
-    for (const QVariant &variant : std::as_const(variants))
-        kinds.append(variant.toMap().value("kind").toString());
-    const QString ownKind = kinds.isEmpty() ? QString() : kinds.first();
-
-    bool ebookElsewhere = false;
-    for (const QVariantMap &companion : companions) {
-        for (const QVariant &value : ownVariants(companion)) {
-            const QString kind = value.toMap().value("kind").toString();
-            if (kind == "ebook")
-                ebookElsewhere = true;
-            if (!kinds.contains(kind)) {
-                kinds.append(kind);
-                variants.append(value);
-            }
-        }
-        addNew(formats, ownFormats(companion));
-    }
-
-    // Ebook versions first: a downloaded ebook opens before its audiobook. The formats
-    // follow, so an audiobook's row reads like its ebook's.
     std::stable_sort(variants.begin(), variants.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap().value("kind") == "ebook" && b.toMap().value("kind") != "ebook";
     });
     std::stable_sort(formats.begin(), formats.end(), [](const QString &a, const QString &b) {
         return !isAudioFormat(a) && isAudioFormat(b);
     });
-    row.insert("variants", variants);
-    row.insert("formats", formats);
-    row.insert("hidden", hideAudio && ownKind == "audiobook" && ebookElsewhere);
 }
 
-void hideListedPairs(QVariantList &merged, const QVariantList &rows,
-                     const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                     const QVariantList &listedIds)
+void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
 {
-    for (const auto &[i, companions] : maybeHidden) {
-        QList<QVariantMap> listed;
-        for (const QVariantMap &companion : companions) {
-            if (listedIds.contains(companion.value("id")))
-                listed.append(companion);
+    QVariantList variants = row.value("variants").toList();
+    QStringList formats = row.value("formats").toStringList();
+    for (const QVariantMap &edition : editions) {
+        for (const QVariant &value : ownVariants(edition)) {
+            const QString kind = value.toMap().value("kind").toString();
+            const auto same = std::find_if(variants.begin(), variants.end(), [&kind](const QVariant &v) {
+                return v.toMap().value("kind") == kind;
+            });
+            if (same == variants.end())
+                variants.append(value);
+            else if (!same->toMap().contains("fileId"))
+                *same = value;
         }
-        QVariantMap listedRow = rows.at(i).toMap();
-        addCompanions(listedRow, listed, true);
-        QVariantMap row = merged.at(i).toMap();
-        row.insert("hidden", listedRow.value("hidden"));
-        merged[i] = row;
+        addNew(formats, ownFormats(edition));
     }
+    ebooksFirst(variants, formats);
+    row.insert("variants", variants);
+    row.insert("formats", formats);
+}
+
+// The linked editions' formats, and a version to look up for each kind the record lacks
+static void addLinkedEditions(QVariantList &variants, QStringList &formats, const QVariantMap &book,
+                              int libraryId)
+{
+    QStringList kinds;
+    for (const QVariant &variant : std::as_const(variants))
+        kinds.append(variant.toMap().value("kind").toString());
+
+    QList<QVariantMap> toLookUp;
+    for (const QVariant &value : book.value("linked").toMap().value("books").toList()) {
+        const QVariantMap edition = value.toMap();
+        if (libraryId >= 0 && edition.value("libraryId").toInt() != libraryId)
+            continue;
+        QStringList editionKinds;
+        for (const QVariant &f : edition.value("formats").toList()) {
+            const QString format = f.toString().toLower();
+            addNew(formats, {format});
+            const QString kind = mediaKind(format);
+            if (kinds.contains(kind) || editionKinds.contains(kind))
+                continue;
+            editionKinds.append(kind);
+            const auto pending = std::find_if(toLookUp.begin(), toLookUp.end(), [&kind](const QVariantMap &v) {
+                return v.value("kind") == kind;
+            });
+            if (pending == toLookUp.end()) {
+                toLookUp.append(QVariantMap{{"kind", kind}, {"format", format}, {"bookId", edition.value("bookId")},
+                                            {"editionIds", QVariantList{edition.value("bookId")}}});
+            } else {
+                QVariantList ids = pending->value("editionIds").toList();
+                ids.append(edition.value("bookId"));
+                pending->insert("editionIds", ids);
+            }
+        }
+    }
+    for (const QVariantMap &version : std::as_const(toLookUp))
+        variants.append(version);
 }
 
 // Third line, as in the system library: reading status and series, either optional, e.g.
@@ -281,7 +279,7 @@ QVariantMap entryFromDetails(const QVariantMap &details)
     return entry;
 }
 
-QVariantMap row(const QVariantMap &book, const QString &dayField)
+QVariantMap row(const QVariantMap &book, const QString &dayField, int libraryId)
 {
     QVariantMap row = book;
 
@@ -305,10 +303,12 @@ QVariantMap row(const QVariantMap &book, const QString &dayField)
     row.insert("statusText", statusText(book));
     row.insert("seriesText", seriesText(book));
 
-    // Its own versions and formats. addCompanions() adds other records'.
-    row.insert("variants", ownVariants(book));
-    row.insert("formats", ownFormats(book));
-    row.insert("hidden", false);
+    QVariantList variants = ownVariants(book);
+    QStringList formats = ownFormats(book);
+    addLinkedEditions(variants, formats, book, libraryId);
+    ebooksFirst(variants, formats);
+    row.insert("variants", variants);
+    row.insert("formats", formats);
     return row;
 }
 

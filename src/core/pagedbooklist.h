@@ -62,8 +62,6 @@ protected:
     enum class Sections { None, Starts, Days, SeriesNumbers };
     // Books per page
     static constexpr int PAGE_SIZE = 40;
-    // Records fetched when looking for a page's other records of the same books
-    static constexpr int COMPANIONS_PAGE_SIZE = 4 * PAGE_SIZE;
     // Rows kept in the list cache, a couple of screens' worth
     static constexpr int CACHED_ROWS = 2 * PAGE_SIZE;
 
@@ -85,7 +83,7 @@ protected:
     void saveCache();
     void setError(const QString &error);
 
-    // When the library is known: sets the endpoints and mergePairs for the query
+    // When the library is known: sets the endpoints for the query
     virtual void setPaths();
     // setPaths() for the books in a library, or in every library for -1
     void setLibraryPaths(int libraryId);
@@ -98,14 +96,6 @@ protected:
     virtual bool sectioned() const { return true; }
     // A book's sort key for listing local books, matching the server's
     virtual QString sortKey(const QVariantMap &book, const QString &field) const;
-    // Whether an audiobook row may be hidden for an ebook record that is maybe in the list
-    // (see hideListedPairs)
-    virtual bool checksPairs() const { return false; }
-    // Hides the rows in maybeHidden (row, its companions) whose ebook record is in the list,
-    // then calls then. merged has the companions merged in; rows doesn't.
-    virtual void hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                                 const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                                 const QVariantList &books, std::function<void(const QVariantList &)> then);
     // Called while saving the cache, in its transaction
     virtual void cacheSaved() {}
     // Builds the BookOrbit query for the sort and filter
@@ -121,8 +111,8 @@ protected:
     // the server can't section A-Z or last read sorts, and they go unsectioned.
     QString m_path;
     QString m_jumpPath;
-    // Where a page's other records of the same books are looked for
-    QString m_companionsPath;
+    // The library whose linked editions a row includes, or -1 for any (see bookrecords::row)
+    int m_rowLibrary = -1;
     // Sort and filter (see setQuery), plus fixed rules such as booksOf's author or series
     QJsonArray m_rules;
     QString m_sortField = "title";
@@ -137,9 +127,6 @@ protected:
     // arrives.
     int m_listGeneration = -1;
     int m_total = 0;
-    // Hide audiobook records whose ebook is a separate record, so one row covers both.
-    // Only safe when the ebook is guaranteed to be in the list.
-    bool m_mergePairs = false;
     // Its list cache name ("library", "booksOf:<field>:<values>"), or empty if it isn't
     // cached
     QString m_cacheName;
@@ -156,11 +143,10 @@ private:
     void jumpSectionsLoaded();
     // Puts sections on the rail, if they differ from those it shows
     void showJumpSections(const QVariantList &sections);
-    // Finds other records of the same books on a newly loaded page (e.g. a separate
-    // audiobook with the same title and first author), merges their formats into the page's
-    // rows and calls then with them. If the lookup fails, then gets the rows unmerged.
-    void lookUpCompanions(const QVariantList &books, const QVariantList &rows, int generation,
-                          std::function<void(const QVariantList &rows)> then);
+    // Which of a work's local records its row shows: the one last opened on the device, then
+    // BookOrbit's lead edition as saved details say, then the lowest id. opened is when each
+    // file was last opened.
+    int shownRecord(const QList<QVariantMap> &records, const QHash<QString, qint64> &opened) const;
     // A row for a record, sectioned by day if the list is
     QVariantMap decorateBook(const QVariantMap &book) const;
     // Marks which rows from first to last start a section
@@ -178,7 +164,7 @@ private:
     // The rows are from the list cache, for this query: its first page updates them in
     // place, keeping the scroll position
     bool m_cached = false;
-    // Saves the cache once a refresh settles, rather than on each page and companion lookup
+    // Saves the cache once a refresh settles, rather than on each page
     QTimer m_cacheTimer;
     // Rows asked for while waiting for the first page, loaded once it's in
     int m_wantedFirst = 0;

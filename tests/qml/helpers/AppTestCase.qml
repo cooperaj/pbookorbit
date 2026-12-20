@@ -33,6 +33,13 @@ UiTestCase {
         open(savedSession, options)
     }
 
+    // Opens the app signed in, on the Books library, with the server answering for the books
+    // with linked editions in tests/fixtures/editions (see its make.py)
+    function openEditions(options) {
+        fakeServer.respondFrom("editions/routes.json")
+        open(savedSession, options)
+    }
+
     readonly property string audiobookPlayer: "/ebrmain/bin/audio_books.app"
 
     // A list's row for a title, once it has loaded: the library's unless another list's name

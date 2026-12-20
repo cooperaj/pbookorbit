@@ -102,40 +102,6 @@ AppTestCase {
         compare(searches(), ["dune"], "one search, once typing pauses")
     }
 
-    // Project Hail Mary's ebook and audiobook are separate records but one book
-    function serveHailMary(searchResults) {
-        // Every record of a result's book, then what the search matches, including for
-        // which of those records match it too
-        fakeServer.respond("POST", "/api/v1/libraries/1/books", 200, "libraries/search-hail-mary.json",
-                           {filter: {join: "OR"}})
-        fakeServer.respond("POST", "/api/v1/libraries/1/books", 200, searchResults, {q: "hail"})
-    }
-
-    function test_bookWithSeparateEbookAndAudiobookShowsOnce() {
-        openSearchLibrary()
-        serveHailMary("libraries/search-hail-mary.json")
-        openSearch()
-
-        searchFor("hail")
-
-        tryVerify(() => results() === "Project Hail Mary", 5000, "one row")
-        compare(bookRow("Project Hail Mary", "searchResults").book.formats, ["epub", "m4b"])
-    }
-
-    // Matched by narrator, say: the ebook isn't a result, so the audiobook's row stays
-    function test_audiobookMatchedAloneShowsBothFormats() {
-        openSearchLibrary()
-        serveHailMary("libraries/search-hail-mary-audiobook.json")
-        openSearch()
-
-        searchFor("hail")
-
-        tryVerify(() => results() === "Project Hail Mary", 5000, "the audiobook's row")
-        const row = bookRow("Project Hail Mary", "searchResults")
-        compare(row.book.id, 7)
-        compare(row.book.formats, ["epub", "m4b"])
-    }
-
     // Until the results arrive the recent searches stay, and a spinner replaces the clear
     // button, from the third character, before typing has paused
     function test_spinnerUntilTheResultsArrive() {

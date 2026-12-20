@@ -127,39 +127,6 @@ void SearchResults::findLocalBooks(const QString &text)
     showListedBooks();
 }
 
-void SearchResults::hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                                    const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                                    const QVariantList &books, std::function<void(const QVariantList &)> then)
-{
-    // Drop an audiobook row if its ebook record matches the search too. A search can match
-    // only the audiobook (by narrator, say), which then stays.
-    QVariantList candidates;
-    for (const auto &[i, companions] : maybeHidden)
-        candidates.append(books.at(i));
-    const QJsonObject query{
-        {"q", m_query.value("q")},
-        {"filter", companionsFilter(candidates)},
-        {"pagination", QJsonObject{{"page", 0}, {"size", COMPANIONS_PAGE_SIZE}}},
-    };
-    const int generation = m_queryGeneration;
-    m_session->callJson("POST", m_path, QJsonDocument(query),
-        [this, rows, merged, maybeHidden, generation, then](const QJsonDocument &doc) {
-            if (generation != m_queryGeneration)
-                return;
-            QVariantList found;
-            for (const QJsonValue &item : doc.object().value("items").toArray())
-                found.append(item.toObject().value("id").toVariant());
-            QVariantList shown = merged;
-            bookrecords::hideListedPairs(shown, rows, maybeHidden, found);
-            then(shown);
-        },
-        // Both rows, rather than none
-        [this, merged, generation, then](const QString &) {
-            if (generation == m_queryGeneration)
-                then(merged);
-        });
-}
-
 void BooksOf::show(const QString &field, const QStringList &values, const QString &sortField,
                    bool descending, const QStringList &formats, bool localOnly, int libraryId)
 {
@@ -185,8 +152,8 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
         m_path = path + "/query";
         m_jumpPath = path + "/jump-buckets";
         m_rules = QJsonArray();
-        // An audiobook's ebook record may not be in the collection
-        m_mergePairs = false;
+        // A collection's books can be in any library, and so can their editions
+        m_rowLibrary = -1;
     } else {
         // Books matching the names exactly. setPaths() sets the path.
         m_rules = QJsonArray{rule(field, "includesAny", QJsonArray::fromStringList(values))};
@@ -198,11 +165,8 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
 
 void BooksOf::setPaths()
 {
-    // A collection's own are set by show(). Its books' other records may be outside it, in
-    // any library.
-    if (m_field == "collection")
-        m_companionsPath = Session::booksPath(m_session->libraryToQuery(-1));
-    else
+    // A collection's own are set by show()
+    if (m_field != "collection")
         setLibraryPaths(m_session->libraryToQuery(m_libraryId));
 }
 
@@ -234,22 +198,6 @@ QString BooksOf::sortKey(const QVariantMap &book, const QString &field) const
         return QString("%1").arg(m_collectionIds.size() - latest, 8, 10, QChar('0'));
     }
     return PagedBookList::sortKey(book, field);
-}
-
-bool BooksOf::checksPairs() const
-{
-    return m_field == "collection" && m_formats.isEmpty();
-}
-
-void BooksOf::hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                              const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                              const QVariantList &, std::function<void(const QVariantList &)> then)
-{
-    // In a collection with all formats listed, drop the audiobook row if its ebook record is
-    // in the collection too, matching the collection counts
-    QVariantList shown = merged;
-    bookrecords::hideListedPairs(shown, rows, maybeHidden, m_collectionIds);
-    then(shown);
 }
 
 void BooksOf::cacheSaved()

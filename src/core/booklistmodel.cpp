@@ -18,7 +18,6 @@ static const QVariantMap &placeholder()
         {"sectionLabel", QString()},
         {"variants", QVariantList()},
         {"formats", QStringList()},
-        {"hidden", false},
     };
     return book;
 }

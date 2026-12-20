@@ -63,7 +63,7 @@ Window {
         if (onDevice !== undefined)
             bookOpened(downloads.open(onDevice))
         else
-            downloadDialog.show(book, book.variants || [])
+            downloadDialog.show(book, Books.knownVersions(book))
     }
 
     // Opens target (see Books.openWithTarget) in app, downloading it first if needed

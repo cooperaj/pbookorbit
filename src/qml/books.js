@@ -19,9 +19,17 @@ function recordIds(book) {
 }
 
 // The book's records in recordIds' order: the list entry for its own, the stored record
-// for any other version's (e.g. an audiobook's)
+// for any other version's (e.g. an audiobook's). Not those of versions still to be looked
+// up, which have no record yet.
 function records(book) {
-    return recordIds(book).map(id => id === book.id ? book : book.variants.find(v => v.bookId === id).book)
+    return recordIds(book).map(id => id === book.id ? book : (book.variants.find(v => v.bookId === id && v.book) || {}).book)
+                          .filter(record => record !== undefined)
+}
+
+// The book's versions whose file is known. The others, from linked editions, need their
+// edition's details first.
+function knownVersions(book) {
+    return (book.variants || []).filter(v => v.fileId !== undefined)
 }
 
 // The first of the book's records with a file on the device, or undefined
@@ -36,10 +44,10 @@ function versionOnDevice(version, downloads) {
                         : downloads.isOnDevice(version.bookId)
 }
 
-// The versions a download could fetch: the book's variants, or else the file Downloads
-// would pick, as a version with no kind. Empty if the book has no file.
+// The versions a download could fetch: the book's known versions, or else the file
+// Downloads would pick, as a version with no kind. Empty if the book has no file.
 function versions(book, downloads) {
-    const variants = book.variants || []
+    const variants = knownVersions(book)
     if (variants.length > 0 || book.id === undefined)
         return variants
     const file = downloads.fileToDownload(book)

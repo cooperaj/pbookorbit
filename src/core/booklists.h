@@ -50,10 +50,6 @@ protected:
     void setPaths() override;
     QVariantList localBooks() const override;
     bool sectioned() const override { return false; }
-    bool checksPairs() const override { return true; }
-    void hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                         const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                         const QVariantList &books, std::function<void(const QVariantList &)> then) override;
 
 private:
     // The local books matching the text
@@ -85,10 +81,6 @@ protected:
     void setPaths() override;
     QVariantList localBooks() const override;
     QString sortKey(const QVariantMap &book, const QString &field) const override;
-    bool checksPairs() const override;
-    void hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                         const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                         const QVariantList &books, std::function<void(const QVariantList &)> then) override;
     void cacheSaved() override;
 
 private:
