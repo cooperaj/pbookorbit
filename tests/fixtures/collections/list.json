@@ -4,6 +4,7 @@
     "name": "Space Opera",
     "icon": null,
     "displayOrder": 0,
+    "isOwner": true,
     "bookCount": 1
   },
   {
@@ -11,6 +12,7 @@
     "name": "Classics",
     "icon": null,
     "displayOrder": 1,
+    "isOwner": true,
     "bookCount": 3
   },
   {
@@ -18,6 +20,7 @@
     "name": "Empty Shelf",
     "icon": null,
     "displayOrder": 2,
+    "isOwner": true,
     "bookCount": 0
   }
 ]

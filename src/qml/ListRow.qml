@@ -33,6 +33,10 @@ Item {
     property alias picture: pictureBox.data
     property bool tappable: true
     property bool holdable: false
+    // Framed while about to open its menu (see RowMenu)
+    property bool focused: false
+    // Only a title, centred in the row
+    property bool titleOnly: false
     signal clicked()
     signal held()
 
@@ -88,7 +92,7 @@ Item {
 
         StyledText {
             objectName: "title"
-            y: row.titleBaseline - baselineOffset
+            y: row.titleOnly ? Math.round((row.height - height) / 2) : row.titleBaseline - baselineOffset
             width: parent.width
             text: row.title
             size: Units.bodyLarge
@@ -216,10 +220,22 @@ Item {
         endInset: row.width - row.contentRight
     }
 
+    // Focus frame, a pixel thinner than the search box's, slightly nearer the screen edges
+    // than the line's start
+    Rectangle {
+        x: Math.round(row.lineLeft * 2 / 5)
+        width: row.width - 2 * x
+        height: parent.height
+        visible: row.focused
+        color: "transparent"
+        border.width: Units.dp(2) - 1
+        border.color: "black"
+    }
+
     // Section letter or number: a floating square at top left, over the picture's corner
     Rectangle {
         objectName: "squareSection"
-        z: 1    // above BookRow's focus frame too
+        z: 1    // above the focus frame too
         visible: row.sectionStart && row.squareSection && row.sectionLabel !== ""
         x: 0
         y: 0

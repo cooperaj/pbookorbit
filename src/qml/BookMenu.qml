@@ -1,30 +1,15 @@
 import QtQuick
-import "units.js" as Units
 import "books.js" as Books
 
-// A book's menu, modelled on the system library's. Holding a row for two
-// seconds frames it briefly (BookRow's focused), then everything but that row fades and the
-// menu opens to its right with an arrow pointing at it, level with the row if it fits or
-// moved up to stay on screen. Tapping outside closes it. The list can't scroll meanwhile,
-// and the fade leaves a gap that follows the row, so the row itself stays unfaded.
+// A book's menu (see RowMenu), modelled on the system library's.
 //
 // Items: Book info, All books of author, All books of series (if in one), Delete (if on the
 // device) and Open with, which expands in place to list the system's apps for the format.
 // The system menu also has Mark as read, Add to collection, Add to Favorites and Select.
-Item {
+RowMenu {
     id: bookMenu
     // The book's list entry
     property var book: ({})
-    // The held row, until the menu opens; null if it went away meanwhile (the list
-    // reloaded)
-    property BookRow heldRow: null
-    // The row and its list while the menu is open. The row goes null if the list drops it.
-    property BookRow shownRow: null
-    property ListView shownList: null
-    // The row and its list in this item's coordinates
-    property rect rowRect
-    property rect listRect
-
     signal infoChosen(var book)
     // field is "author" or "series", values the names to match
     signal booksOfChosen(string field, var values)
@@ -32,71 +17,9 @@ Item {
     // target as in openWithTarget, app one of its apps
     signal openWithChosen(var target, var app)
 
-    visible: false
-
-    // Frames the row, then opens the menu beside it
-    function open(row) {
-        close()
-        heldRow = row
-        heldRow.focused = true
-        focusTimer.restart()
-    }
-
-    function close() {
-        focusTimer.stop()
-        if (heldRow)
-            heldRow.focused = false
-        heldRow = null
-        if (shownList)
-            shownList.interactive = true
-        shownRow = null
-        shownList = null
-        visible = false
-    }
-
-    // Long enough for the frame to show on e-ink before the menu replaces it
-    Timer {
-        id: focusTimer
-        interval: 400
-        onTriggered: bookMenu.show()
-    }
-
-    function show() {
-        const row = heldRow
-        if (!row)
-            return
-        row.focused = false
-        heldRow = null
-        const view = row.ListView.view
-        if (!view)
-            return
-        // Also ends a drag the held finger may have started
-        view.interactive = false
-        shownRow = row
-        shownList = view
-        placeRow()
-        book = row.book
+    onOpening: {
+        book = shownRow.book
         openWithItem.expanded = false
-        visible = true
-    }
-
-    // Where the row and its list are on screen now
-    function placeRow() {
-        if (!shownRow || !shownList)
-            return
-        const rowPos = shownRow.mapToItem(bookMenu, 0, 0)
-        const listPos = shownList.mapToItem(bookMenu, 0, 0)
-        rowRect = Qt.rect(rowPos.x, rowPos.y, shownRow.width, shownRow.height)
-        listRect = Qt.rect(listPos.x, listPos.y, shownList.width, shownList.height)
-    }
-    Connections {
-        target: bookMenu.shownRow
-        function onYChanged() { bookMenu.placeRow() }
-        function onHeightChanged() { bookMenu.placeRow() }
-    }
-    Connections {
-        target: bookMenu.shownList
-        function onContentYChanged() { bookMenu.placeRow() }
     }
 
     readonly property bool onDevice: downloads.revision >= 0
@@ -107,113 +30,62 @@ Item {
     // What Open with opens (see Books.openWithTarget)
     readonly property var openWithTarget: downloads.revision < 0 ? null : Books.openWithTarget(book, downloads)
 
-    // The faded window, around the row where it shows in the list
-    readonly property real gapTop: Math.max(rowRect.y, listRect.y)
-    readonly property real gapBottom: Math.max(gapTop, Math.min(rowRect.y + rowRect.height,
-                                                                listRect.y + listRect.height))
-    Fade {
-        width: parent.width
-        height: bookMenu.gapTop
+    PopupMenuItem {
+        objectName: "bookInfo"
+        icon: "info"
+        text: qsTr("Book info", "@BookInfo")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.infoChosen(bookMenu.book)
+        }
     }
-    Fade {
-        y: bookMenu.gapBottom
-        width: parent.width
-        height: parent.height - y
+    PopupMenuItem {
+        objectName: "authorBooks"
+        visible: bookMenu.authors.length > 0
+        icon: "search"
+        text: qsTr("All books of author", "@AllBooksByAuthor")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.booksOfChosen("author", bookMenu.authors)
+        }
     }
-    Fade {
-        y: bookMenu.gapTop
-        width: bookMenu.rowRect.x
-        height: bookMenu.gapBottom - y
+    PopupMenuItem {
+        objectName: "seriesBooks"
+        visible: bookMenu.series !== ""
+        icon: "search"
+        text: qsTr("All books of series", "@AllBooksBySeria")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.booksOfChosen("series", [bookMenu.series])
+        }
     }
-    Fade {
-        x: bookMenu.rowRect.x + bookMenu.rowRect.width
-        y: bookMenu.gapTop
-        width: parent.width - x
-        height: bookMenu.gapBottom - y
+    PopupMenuItem {
+        objectName: "deleteBook"
+        visible: bookMenu.onDevice
+        icon: "trash"
+        text: qsTr("Delete", "@Delete")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.deleteChosen(bookMenu.book)
+        }
     }
-    // Tapping anywhere but the menu closes it, the row included. Over the fades, which
-    // only fade.
-    MouseArea {
-        anchors.fill: parent
-        onClicked: bookMenu.close()
+    OpenWithItem {
+        id: openWithItem
+        target: bookMenu.openWithTarget
     }
-
-    PopupMenu {
-        id: menu
-        // Top level with the row
-        minWidth: Units.dp(274)
-        x: parent.width - Units.dp(22) - width
-        y: Math.max(bookMenu.listRect.y,
-                    Math.min(bookMenu.rowRect.y, parent.height - Units.dp(11) - height))
-
+    Repeater {
+        model: openWithItem.apps
         PopupMenuItem {
-            objectName: "bookInfo"
-            icon: "info"
-            text: qsTr("Book info", "@BookInfo")
+            required property var modelData
+            objectName: modelData.name
+            subItem: true
+            text: modelData.name
             onClicked: {
+                const target = bookMenu.openWithTarget
+                const app = modelData
                 bookMenu.close()
-                bookMenu.infoChosen(bookMenu.book)
+                bookMenu.openWithChosen(target, app)
             }
         }
-        PopupMenuItem {
-            objectName: "authorBooks"
-            visible: bookMenu.authors.length > 0
-            icon: "search"
-            text: qsTr("All books of author", "@AllBooksByAuthor")
-            onClicked: {
-                bookMenu.close()
-                bookMenu.booksOfChosen("author", bookMenu.authors)
-            }
-        }
-        PopupMenuItem {
-            objectName: "seriesBooks"
-            visible: bookMenu.series !== ""
-            icon: "search"
-            text: qsTr("All books of series", "@AllBooksBySeria")
-            onClicked: {
-                bookMenu.close()
-                bookMenu.booksOfChosen("series", [bookMenu.series])
-            }
-        }
-        PopupMenuItem {
-            objectName: "deleteBook"
-            visible: bookMenu.onDevice
-            icon: "trash"
-            text: qsTr("Delete", "@Delete")
-            onClicked: {
-                bookMenu.close()
-                bookMenu.deleteChosen(bookMenu.book)
-            }
-        }
-        OpenWithItem {
-            id: openWithItem
-            target: bookMenu.openWithTarget
-        }
-        Repeater {
-            model: openWithItem.apps
-            PopupMenuItem {
-                required property var modelData
-                objectName: modelData.name
-                subItem: true
-                text: modelData.name
-                onClicked: {
-                    const target = bookMenu.openWithTarget
-                    const app = modelData
-                    bookMenu.close()
-                    bookMenu.openWithChosen(target, app)
-                }
-            }
-        }
-    }
-
-    // The arrow: the theme's pointer laid over the menu's left border, level with the row's
-    // middle but never past the rounded corners
-    ThemeIcon {
-        id: pointer
-        name: "context_menu_pointer"
-        x: menu.x + menu.border.width - width + 1
-        y: Math.max(menu.y + menu.radius,
-                    Math.min(bookMenu.rowRect.y + bookMenu.rowRect.height / 2 - height / 2,
-                             menu.y + menu.height - menu.radius - height))
     }
 }

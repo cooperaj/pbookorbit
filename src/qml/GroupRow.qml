@@ -3,7 +3,7 @@ import QtQuick
 // One collection or series in the Collections or Series list, laid out like BookRow (see
 // ListRow): a stack of two covers (the second smaller and behind), then the name, then the
 // authors by surname (elided) with their formats at the right, then the book count. Tapping
-// sends clicked().
+// sends clicked(), and holding a holdable row sends held() for its menu.
 //
 // An author row (Authors list) shows their photo, or initials if there's none
 // (AuthorPortrait), their name, their books' formats, and book and series counts, e.g. "6
@@ -55,9 +55,16 @@ ListRow {
         Rectangle {
             objectName: "noCovers"
             anchors.fill: parent
-            visible: row.stackBooks.length === 0 && !row.isAuthor
+            visible: row.stackBooks.length === 0 && !row.isAuthor && row.books > 0
             border.width: 1
             border.color: "#cccccc"
+        }
+        // An empty collection, as the system library shows its collections
+        ThemeIcon {
+            objectName: "emptyCollection"
+            visible: row.books === 0 && !row.isAuthor
+            anchors.centerIn: parent
+            name: "e3_list_shelf"
         }
 
         // Author photo or initials, 3:4, as wide as a cover, centred

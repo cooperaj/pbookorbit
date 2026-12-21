@@ -30,6 +30,7 @@ the details.
 | `GET /books/:id/thumbnail` | Covers |
 | `GET /books/files/:fileId/download` | Downloads |
 | `GET /collections` | Collections |
+| `POST /collections`, `PATCH /collections/:id`, `DELETE /collections/:id` | Making, renaming and deleting a collection |
 | `POST /collections/:id/books/query` | A collection's books, and the details of its row in Collections |
 | `POST /collections/:id/books/jump-buckets` | A collection's A-Z rail |
 | `GET /series` | Series, and an author's series |
@@ -135,6 +136,13 @@ On a 401 the client refreshes and retries the request once.
   user's order: `[{id, name, icon, displayOrder, bookCount, ...}]`.
 - `POST /collections/:id/books/query` and `.../jump-buckets` work like the library
   equivalents, with an extra `collectionOrder` sort.
+- `isOwner` in a collection says whether it's the user's own. The server refuses changes to
+  others' (403).
+- `POST /collections` with `{name, icon}` makes one. `icon` is required: a Lucide icon name,
+  as the web client shows, or `custom:<slug>`. The app sends `Library`.
+- `PATCH /collections/:id` with `{name}` renames one. A name the user already has gets 409,
+  here and when making one. The server doesn't trim names, and takes up to 255 characters.
+- `DELETE /collections/:id` deletes one, with an empty reply (204). Its books stay.
 
 ## Authors and series
 

@@ -415,6 +415,13 @@ void Database::saveCollections(const QList<QVariantMap> &entries)
     }
 }
 
+void Database::addCollection(const QVariantMap &entry)
+{
+    exec("INSERT OR IGNORE INTO collections (id, position, data) "
+         "SELECT ?, COALESCE(MAX(position) + 1, 0), ? FROM collections",
+         {entry.value("id").toInt(), json(entry)});
+}
+
 void Database::saveCollectionBooks(int collectionId, const QVariantList &bookIds)
 {
     exec("DELETE FROM collection_books WHERE collection_id = ?", {collectionId});

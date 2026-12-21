@@ -109,7 +109,7 @@ AppTestCase {
         const empty = find("emptyState", find("collectionsPage"))
         tryVerify(() => empty.visible, 5000, "No collections")
         compare(empty.title, "No collections")
-        compare(empty.text, "Collections you make in BookOrbit show here.")
+        compare(empty.text, "Collections you make here or in BookOrbit show here.")
     }
 
     function test_reloadedEachTimeTheTabOpens() {

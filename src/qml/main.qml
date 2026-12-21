@@ -15,6 +15,7 @@ Window {
     // briefly leaves neither focused.
     readonly property bool typing: (loginPage.visible && loginPage.typing)
                                    || (searchPage.visible && searchPage.typing)
+                                   || collectionNameDialog.typing
     onTypingChanged: Qt.callLater(() => eink.setDynamicUpdates(root.typing))
 
     // Search page, over everything else. Each search starts with the lists' content type
@@ -41,6 +42,7 @@ Window {
 
     function closePages() {
         bookMenu.close()
+        collectionMenu.close()
         showingInfo = false
         showingBooksOf = false
         booksOfBack = []
@@ -460,6 +462,8 @@ Window {
     readonly property bool overlayOpen: dropdownOpen || menu.visible || bookMenu.visible
                                         || deleteDialog.visible || downloadDialog.visible
                                         || findBooksDialog.visible || bookInfoPage.menuOpen
+                                        || collectionMenu.visible || collectionNameDialog.visible
+                                        || deleteCollectionDialog.visible
     // Opened while a list settles after scrolling: end A2 now, so the full-quality redraw
     // comes with the menu or dialog rather than a moment later, while it's being read
     onOverlayOpenChanged: {
@@ -556,7 +560,7 @@ Window {
         visible: bookOrbit.session.signedIn && root.showingCollections
         groups: bookOrbit.collections
         emptyTitle: qsTr("No collections")
-        emptyText: bookOrbit.session.online ? qsTr("Collections you make in BookOrbit show here.")
+        emptyText: bookOrbit.session.online ? qsTr("Collections you make here or in BookOrbit show here.")
                                     : qsTr("You're currently offline, only collections containing downloaded books can be shown.")
         anchors.top: header.bottom
         anchors.bottom: footer.top
@@ -570,6 +574,25 @@ Window {
         // books.
         onVisibleChanged: if (visible) bookOrbit.collections.load()
         onGroupClicked: (collection) => root.openBooksOf("collection", [String(collection.id)], collection.name)
+        // Changing collections needs the server
+        topRow: bookOrbit.session.online ? newCollectionRow : null
+        hasMenu: bookOrbit.session.online
+        onGroupHeld: (row) => collectionMenu.open(row)
+
+        Component {
+            id: newCollectionRow
+            ListRow {
+                objectName: "newCollection"
+                width: parent ? parent.width : 0
+                title: qsTr("New collection", "@NewCollection")
+                titleOnly: true
+                picture: ThemeIcon {
+                    anchors.centerIn: parent
+                    name: "e3_list_new_shelf"
+                }
+                onClicked: collectionNameDialog.askNew()
+            }
+        }
     }
 
     GroupListPage {
@@ -900,6 +923,123 @@ Window {
         onBooksOfChosen: (field, values) => root.openBooksOf(field, values)
         onDeleteChosen: (book) => deleteDialog.ask(book)
         onOpenWithChosen: (target, app) => root.openWith(target, app)
+    }
+
+    CollectionMenu {
+        id: collectionMenu
+        objectName: "collectionMenu"
+        anchors.fill: parent
+        onRenameChosen: (collection) => collectionNameDialog.askRename(collection)
+        onDeleteChosen: (collection) => deleteCollectionDialog.ask(collection)
+    }
+
+    // Names a new collection, or renames one
+    NameDialog {
+        id: collectionNameDialog
+        objectName: "collectionNameDialog"
+        anchors.fill: parent
+        // The one to rename, or null for a new one
+        property var collection: null
+
+        function askNew() {
+            collection = null
+            ask("")
+        }
+
+        function askRename(renamed) {
+            collection = renamed
+            ask(renamed.name)
+        }
+
+        heading: collection ? qsTr("Rename", "@Rename") : qsTr("Create new collection", "@CreateNewCollection")
+        placeholder: qsTr("New Collection name", "@NewCollectionName")
+        onAccepted: (name) => {
+            if (!collection)
+                bookOrbit.collections.create(name)
+            else if (name !== collection.name)
+                bookOrbit.collections.rename(collection.id, name)
+            else
+                close()
+        }
+
+        Connections {
+            target: bookOrbit.collections
+            enabled: collectionNameDialog.waiting
+            function onChangeDone() { collectionNameDialog.close() }
+            function onChangeFailed(change, status, message) {
+                collectionNameDialog.fail(status === 409
+                    ? qsTr("Collection with this name already exists", "@ShelfAlreadyExists") : message)
+            }
+        }
+    }
+
+    SystemDialog {
+        id: deleteCollectionDialog
+        objectName: "deleteCollectionDialog"
+        anchors.fill: parent
+        property var collection: ({})
+        property bool waiting: false
+        // Why it couldn't be deleted
+        property string error
+
+        function ask(deleted) {
+            collection = deleted
+            waiting = false
+            error = ""
+            visible = true
+        }
+
+        icon: error !== "" ? "icon_error" : "icon_question"
+        buttonsEnabled: !waiting
+        buttons: error !== "" ? [[qsTr("Close", "@Close"), "no"]]
+                              : [[qsTr("No", "@No"), "no"], [qsTr("Yes", "@Yes"), "yes"]]
+        onPressed: (action) => {
+            if (action === "yes") {
+                waiting = true
+                bookOrbit.collections.remove(collection.id)
+            } else
+                visible = false
+        }
+        heading: error !== "" ? qsTr("Couldn't delete %1").arg(collection.name || "") : ""
+        message: error !== "" ? error
+                 : qsTr("Are you sure you want to delete the collection %1 from BookOrbit? Its books stay in your library.")
+                       .arg(collection.name || "")
+
+        Connections {
+            target: bookOrbit.collections
+            enabled: deleteCollectionDialog.waiting
+            function onChangeDone() {
+                deleteCollectionDialog.waiting = false
+                deleteCollectionDialog.visible = false
+            }
+            function onChangeFailed(change, status, message) {
+                deleteCollectionDialog.waiting = false
+                deleteCollectionDialog.error = message
+            }
+        }
+    }
+    Connections {
+        target: bookOrbit.collections
+        function onChangeDone() {
+            // The Collections view loads its list whenever it opens. With it open, or under
+            // the pages over it, it needs loading now.
+            if (root.showingCollections)
+                bookOrbit.collections.load()
+        }
+        function onChangeFailed(change, status, message) {
+            // Gone from the server since the list loaded
+            if (status === 404 && root.showingCollections)
+                bookOrbit.collections.load()
+        }
+    }
+
+    // The session can end while they wait for the server, which then never answers
+    Connections {
+        target: bookOrbit.session
+        function onEnded() {
+            collectionNameDialog.close()
+            deleteCollectionDialog.visible = false
+        }
     }
 
     // Confirms deleting a book from the device, as the system library does.

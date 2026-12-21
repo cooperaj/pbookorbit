@@ -18,6 +18,10 @@ using namespace bookrecords;
 // Series and authors page size (the server's maximum)
 static const int GROUPS_PAGE_SIZE = 100;
 
+// BookOrbit needs an icon for a new collection. This is the one it uses for collections
+// itself, and can be changed there.
+static const QString NEW_COLLECTION_ICON = "Library";
+
 CollectionList::CollectionList(Session *session, Database *database, Details *details,
                                GroupDetails *groupDetails, QObject *parent)
     : GroupList(session, database, details, groupDetails, parent)
@@ -56,6 +60,40 @@ void CollectionList::loadPage(int, int generation)
         if (generation == m_generation)
             setError(error);
     });
+}
+
+void CollectionList::create(const QString &name)
+{
+    sendChange("create", "POST", "/collections",
+               QJsonDocument(QJsonObject{{"name", name}, {"icon", NEW_COLLECTION_ICON}}),
+               [this](const QVariantMap &collection) { m_database->addCollection(collection); });
+}
+
+void CollectionList::rename(int collectionId, const QString &name)
+{
+    sendChange("rename", "PATCH", QString("/collections/%1").arg(collectionId),
+               QJsonDocument(QJsonObject{{"name", name}}));
+}
+
+void CollectionList::remove(int collectionId)
+{
+    sendChange("remove", "DELETE", QString("/collections/%1").arg(collectionId));
+}
+
+void CollectionList::sendChange(const QString &change, const QByteArray &method, const QString &path,
+                                const QJsonDocument &body, std::function<void(const QVariantMap &)> onDone)
+{
+    m_session->request(method, path, body,
+        [this, change, onDone](const QByteArray &data) {
+            // Empty for a deleted collection
+            const QVariantMap reply = QJsonDocument::fromJson(data).object().toVariantMap();
+            if (onDone)
+                onDone(reply);
+            emit changeDone(change, reply);
+        },
+        [this, change](int status, const QString &message) {
+            emit changeFailed(change, status, message);
+        });
 }
 
 void CollectionList::lookUp(const QList<int> &ids, int generation)

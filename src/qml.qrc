@@ -34,6 +34,11 @@
         <file>qml/FindBooksDialog.qml</file>
         <file>qml/UpdateDialog.qml</file>
         <file>qml/BookMenu.qml</file>
+        <file>qml/RowMenu.qml</file>
+        <file>qml/CollectionMenu.qml</file>
+        <file>qml/FormDialog.qml</file>
+        <file>qml/NameDialog.qml</file>
+        <file>qml/DialogButtons.qml</file>
         <file>qml/PageHeader.qml</file>
         <file>qml/Line.qml</file>
         <file>qml/BookEditions.qml</file>

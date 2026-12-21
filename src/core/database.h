@@ -96,6 +96,8 @@ public:
     // Replaces the saved collections with these, in this order. Collections still there
     // keep their book ids.
     void saveCollections(const QList<QVariantMap> &entries);
+    // Adds one to the end, unless it's there
+    void addCollection(const QVariantMap &entry);
     // A collection's book ids, newest first
     void saveCollectionBooks(int collectionId, const QVariantList &bookIds);
     struct Collection {

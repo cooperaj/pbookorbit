@@ -37,7 +37,16 @@ Two components extend the frame with their own row:
   books-of page (an author's, series' or collection's books) and the search results use
   it.
 - `GroupListPage` has a `GroupRow` per group and reports taps. The Collections, Series and
-  Authors tabs and an author's series use it.
+  Authors tabs and an author's series use it. Collections also reports holds on the user's
+  own collections, and has a New collection row above the list (`ListPage`'s `topRow`).
+
+`RowMenu` is the menu that holding a row opens, with the frame on the row, the fade around
+it and the arrow. `BookMenu` and `CollectionMenu` fill it.
+
+`CollectionList` makes, renames and deletes collections on the server. Offline none of this
+is offered. It says when a change is done and `main.qml` loads the list again if the
+Collections view is open. `NameDialog` asks for a collection's name. It's a `FormDialog`,
+which stays open until the server answers, so a name already used can be changed.
 
 Series and authors take the content type and Downloaded only (`GroupList::setQuery()`),
 keeping the groups with matching books and counting only those. Filtering by format needs

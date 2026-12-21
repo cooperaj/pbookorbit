@@ -91,6 +91,11 @@ UiTestCase {
         const none = show([group()])
         verify(find("noCovers", none).visible)
         verify(!find("frontCover", none).visible)
+        verify(!find("emptyCollection", none).visible)
+
+        const empty = show([group({bookCount: 0})])
+        verify(find("emptyCollection", empty).visible, "an icon with no books")
+        verify(!find("noCovers", empty).visible)
     }
 
     function test_tapSendsClicked() {

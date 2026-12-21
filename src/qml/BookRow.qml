@@ -6,16 +6,13 @@ import "books.js" as Books
 // status and series. Formats show at the right of the author line (those of every edition
 // the row stands for), in a pill if on the device.
 //
-// Tapping sends clicked(). Holding sends held() for the book menu, which first sets
-// focused to draw a thick black frame, like the focused search box.
+// Tapping sends clicked(). Holding sends held() for the book menu.
 ListRow {
     id: row
     property var book
     // Formats of this book's downloads still on the device, e.g. ["epub"]. revision
     // re-checks when a download arrives.
     formatsOnDevice: book.loaded !== true || downloads.revision < 0 ? [] : Books.formatsOnDevice(book, downloads)
-    // Framed while about to open the book menu
-    property bool focused: false
 
     title: book.title
     subtitle: book.authors.join(", ")
@@ -29,17 +26,5 @@ ListRow {
     picture: Cover {
         anchors.fill: parent
         book: row.book
-    }
-
-    // Focus frame, a pixel thinner than the search box's, slightly nearer the screen edges
-    // than the line's start
-    Rectangle {
-        x: Math.round(row.lineLeft * 2 / 5)
-        width: row.width - 2 * x
-        height: parent.height
-        visible: row.focused
-        color: "transparent"
-        border.width: Units.dp(2) - 1
-        border.color: "black"
     }
 }

@@ -20,6 +20,8 @@ Item {
     // (Cancel, No, Close) first and the one that goes ahead last. Leave empty for a
     // status-only dialog.
     property var buttons: []
+    // Off while waiting for what a button started
+    property bool buttonsEnabled: true
     // Progress 0-100 for a bar under the message, or -1 for none
     property int percent: -1
     default property alias content: extra.data
@@ -108,60 +110,15 @@ Item {
             }
         }
 
-        // Buttons along the bottom, with grey lines above and between them, inverted while
-        // pressed
-        Row {
+        DialogButtons {
             id: buttonRow
             x: panel.border.width
             y: body.y + body.height
             width: panel.width - 2 * x
-            height: dialog.buttons.length > 0 ? Units.dp(54) : 0
-
-            Repeater {
-                model: dialog.buttons
-                Item {
-                    required property var modelData
-                    required property int index
-                    objectName: modelData[1] + "Button"
-                    width: buttonRow.width / dialog.buttons.length
-                    height: buttonRow.height
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.topMargin: 1
-                        color: "black"
-                        visible: press.pressed
-                        // Square on top, rounded into the panel's corners at the bottom
-                        bottomLeftRadius: index === 0 ? panel.radius - panel.border.width : 0
-                        bottomRightRadius: index === dialog.buttons.length - 1 ? panel.radius - panel.border.width : 0
-                    }
-                    StyledText {
-                        anchors.centerIn: parent
-                        text: modelData[0]
-                        color: press.pressed ? "white" : "black"
-                        size: Units.body
-                        font.capitalization: Font.AllUppercase
-                    }
-                    // Divider before this button
-                    Line {
-                        visible: index > 0
-                        vertical: true
-                        color: "#7f7f7f"
-                    }
-                    PressArea {
-                        id: press
-                        anchors.fill: parent
-                        onClicked: dialog.pressed(modelData[1])
-                    }
-                }
-            }
-        }
-        // Line above the buttons
-        Line {
-            visible: dialog.buttons.length > 0
-            y: buttonRow.y
-            inset: buttonRow.x
-            color: "#7f7f7f"
+            cornerRadius: panel.radius - panel.border.width
+            buttons: dialog.buttons
+            enabled: dialog.buttonsEnabled
+            onPressed: (action) => dialog.pressed(action)
         }
     }
 }

@@ -2,6 +2,8 @@
 
 #include "core/grouplist.h"
 
+#include <QJsonDocument>
+
 // The user's collections: {id, name, bookCount, covers (the last two added books with
 // covers), authors (by surname), formats}. All but the name come from looking up a
 // collection's books, a collection to a request; bookCount then counts linked editions as
@@ -14,6 +16,20 @@ public:
     CollectionList(Session *session, Database *database, Details *details, GroupDetails *groupDetails,
                    QObject *parent = nullptr);
 
+    // Change the user's own collections on the server, online only. Each ends in
+    // changeDone() or changeFailed(), with its name: "create", "rename" or "remove". The
+    // list isn't loaded again, as it may not be on screen.
+    Q_INVOKABLE void create(const QString &name);
+    Q_INVOKABLE void rename(int collectionId, const QString &name);
+    // Its books stay in the library
+    Q_INVOKABLE void remove(int collectionId);
+
+signals:
+    // collection is the new one, for "create"
+    void changeDone(const QString &change, const QVariantMap &collection);
+    // status is the server's (409 for a name already used), or 0 without a reply
+    void changeFailed(const QString &change, int status, const QString &message);
+
 protected:
     void loadPage(int page, int generation) override;
     // The saved collections with local books, counting only those
@@ -24,6 +40,10 @@ protected:
     bool inLibraries() const override { return false; }
 
 private:
+    // Calls onDone with the reply before changeDone()
+    void sendChange(const QString &change, const QByteArray &method, const QString &path,
+                    const QJsonDocument &body = {},
+                    std::function<void(const QVariantMap &reply)> onDone = {});
     // Looks up a collection's books from page onwards, for its covers, authors, formats,
     // count and book ids
     void lookUpCollection(int collectionId, int page, int generation);

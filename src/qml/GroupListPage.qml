@@ -40,7 +40,11 @@ ListPage {
     // The client's, unless set
     property bool online: bookOrbit.session.online
 
+    // Whether the user's own groups have a menu, opened by holding a row (collections)
+    property bool hasMenu: false
+
     signal groupClicked(var group)
+    signal groupHeld(GroupRow row)
 
     loading: !loaded && online
     empty: loaded
@@ -48,8 +52,11 @@ ListPage {
     onRowsWanted: (first, last) => { if (visible && groups) groups.lookUpRows(first, last) }
 
     delegate: GroupRow {
+        id: groupRow
         required property var book
         group: book
+        holdable: page.hasMenu && book.isOwner === true
         onClicked: page.groupClicked(book)
+        onHeld: page.groupHeld(groupRow)
     }
 }

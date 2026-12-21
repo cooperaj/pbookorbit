@@ -21,6 +21,9 @@ Rectangle {
     property Component delegate
     // The sort and filter shown in the sub-toolbar. None: no sub-toolbar.
     property ListQuery query: null
+    // A row above the rows, under the sub-toolbar, that isn't one of them (Collections' New
+    // collection). None: just the rows.
+    property Component topRow: null
     // The menus its buttons open
     property ListMenus menus: null
     // An error over rows already shown, under the sub-toolbar
@@ -167,11 +170,13 @@ Rectangle {
         Component {
             id: toolbar
             Column {
+                readonly property real barHeight: bar.height
                 width: ListView.view ? ListView.view.width : 0
                 bottomPadding: errorLine.visible ? Units.dp(8) : 0
 
                 // The query goes before the bar as the page closes
                 SubToolbar {
+                    id: bar
                     width: parent.width
                     query: page.query
                     filterOpen: page.menus?.filterOpen ?? false
@@ -198,6 +203,18 @@ Rectangle {
                     size: Units.body
                     wrapMode: Text.Wrap
                 }
+                Loader {
+                    width: parent.width
+                    // Left to itself, it keeps the height of a row that's gone
+                    height: item ? item.height : 0
+                    sourceComponent: page.topRow
+                    // Rows keep their place as it comes and goes, so a list at the top would
+                    // leave it, or the sub-toolbar, scrolled off
+                    onHeightChanged: {
+                        if (rows.count > 0 && rows.contentY <= 0)
+                            Qt.callLater(rows.positionViewAtBeginning)
+                    }
+                }
             }
         }
 
@@ -223,7 +240,7 @@ Rectangle {
         alphabetical: page.alphabetical
         descending: page.descending
         minSections: page.minSections
-        topInset: rows.headerItem ? rows.headerItem.height : 0
+        topInset: rows.headerItem ? rows.headerItem.barHeight : 0
         bottomInset: pageButtons.height
         layout: page.railLayout
     }
