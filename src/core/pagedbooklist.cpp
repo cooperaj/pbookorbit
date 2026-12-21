@@ -210,13 +210,22 @@ QString PagedBookList::sortKey(const QVariantMap &book, const QString &field) co
     return book.value(field).toString();   // title, or an ISO date
 }
 
+// When the system's reader last opened any of a record's files
+static qint64 lastOpened(const QVariantMap &record, const QHash<QString, qint64> &opened)
+{
+    qint64 latest = 0;
+    for (const QString &path : record.value("devicePaths").toStringList())
+        latest = qMax(latest, opened.value(path));
+    return latest;
+}
+
 void PagedBookList::showListedBooks()
 {
-    // A work's records (linked editions on the device) become one row. Its last open, and
-    // which record a work shows, need when the system's reader last opened each file, where
-    // its library can be read. BookOrbit gives no last read date per book, so last read is
-    // that, newest first, then the books never opened by title. Elsewhere it's by title,
-    // unsectioned.
+    // A work's records (its linked editions on the device) become one row, showing the record
+    // last opened (see shownRecord()). BookOrbit gives no last read date per book, so the last
+    // read sort uses when the system's reader last opened each file too: newest first, then
+    // the books never opened, by title. Where the system's library can't be read, last read is
+    // by title, unsectioned.
     QHash<QString, QList<QVariantMap>> byKey;
     QStringList keys;   // in the order first seen
     for (const QVariant &value : std::as_const(m_onlyBooks)) {
@@ -256,14 +265,12 @@ void PagedBookList::showListedBooks()
             downloaded += record.value("downloadedFormats").toStringList();
         if (!inChosenFormats(downloaded, m_formats))
             continue;
-        QVariantMap book = records.takeAt(records.size() > 1 ? shownRecord(records, opened) : 0);
+        QVariantMap book = records.takeAt(shownRecord(records, opened));
         if (openTimes) {
             // Its latest open, of any of its records' files
             qint64 latest = 0;
-            for (const QVariantMap &record : byKey.value(key)) {
-                for (const QString &path : record.value("devicePaths").toStringList())
-                    latest = qMax(latest, opened.value(path));
-            }
+            for (const QVariantMap &record : byKey.value(key))
+                latest = qMax(latest, lastOpened(record, opened));
             if (latest > 0)
                 book.insert("lastOpenedAt", QDateTime::fromSecsSinceEpoch(latest, QTimeZone::UTC).toString(Qt::ISODate));
         }
@@ -302,16 +309,18 @@ void PagedBookList::showListedBooks()
         rows.append(row);
     }
 
-    showRows(rows, true);
+    fillRows(rows);
 }
 
-void PagedBookList::showRows(const QVariantList &rows, bool keepSections)
+void PagedBookList::showRows(const QVariantList &rows)
 {
-    if (!keepSections) {
-        m_sections = Sections::None;
-        clearJumpSections();
-    }
+    m_sections = Sections::None;
+    clearJumpSections();
+    fillRows(rows);
+}
 
+void PagedBookList::fillRows(const QVariantList &rows)
+{
     // Everything is already loaded
     m_listGeneration = m_queryGeneration;
     m_total = rows.size();
@@ -326,36 +335,21 @@ void PagedBookList::showRows(const QVariantList &rows, bool keepSections)
 
 int PagedBookList::shownRecord(const QList<QVariantMap> &records, const QHash<QString, qint64> &opened) const
 {
-    const auto lastOpen = [&opened](const QVariantMap &record) {
-        qint64 latest = 0;
-        for (const QString &path : record.value("devicePaths").toStringList())
-            latest = qMax(latest, opened.value(path));
-        return latest;
-    };
     const auto isLead = [this](const QVariantMap &record) {
         return m_database->bookDetails(record.value("id").toInt()).value("linkIsLead").toBool();
     };
+    // Saved details are only read for records opened at the same time
+    const auto before = [&](const QVariantMap &a, const QVariantMap &b) {
+        const qint64 aOpened = lastOpened(a, opened), bOpened = lastOpened(b, opened);
+        if (aOpened != bOpened)
+            return aOpened > bOpened;
+        const bool aLead = isLead(a), bLead = isLead(b);
+        if (aLead != bLead)
+            return aLead;
+        return a.value("id").toInt() < b.value("id").toInt();
+    };
 
-    int shown = 0;
-    for (int i = 1; i < records.size(); i++) {
-        const QVariantMap &record = records.at(i);
-        const QVariantMap &best = records.at(shown);
-        const qint64 opens = lastOpen(record), bestOpens = lastOpen(best);
-        if (opens != bestOpens) {
-            if (opens > bestOpens)
-                shown = i;
-            continue;
-        }
-        const bool lead = isLead(record), bestLead = isLead(best);
-        if (lead != bestLead) {
-            if (lead)
-                shown = i;
-            continue;
-        }
-        if (record.value("id").toInt() < best.value("id").toInt())
-            shown = i;
-    }
-    return shown;
+    return std::min_element(records.cbegin(), records.cend(), before) - records.cbegin();
 }
 
 // A date bucket's section label, like the system library's dates: "2026/10/23" for a day,
@@ -487,9 +481,8 @@ void PagedBookList::loadPage(int page)
 
             m_loadingPages.remove(page);
             m_loadedPages.insert(page);
-            // A new query's first page resets the list to the right length. Cached
-            // rows stay until their pages load, so the list doesn't jump back to the
-            // top.
+            // A new query's first page resets the list to the right length. Cached rows
+            // stay until their pages load, so the list doesn't jump back to the top.
             const bool firstPage = m_listGeneration != generation;
             if (firstPage) {
                 m_listGeneration = generation;
@@ -502,8 +495,7 @@ void PagedBookList::loadPage(int page)
             }
             const int first = page * PAGE_SIZE;
             m_model.setBooks(first, rows);
-            // Series numbers can still be loading; until then, no rail rather
-            // than the old one
+            // Series numbers can still be loading; until then, no rail rather than the old one
             if (firstPage)
                 showJumpSections(m_jumpSectionsLoaded ? m_jumpSections : QVariantList());
             if (!m_cacheName.isEmpty() && first < CACHED_ROWS) {
@@ -512,8 +504,7 @@ void PagedBookList::loadPage(int page)
             }
             if (firstPage && m_wantedLast >= 0)
                 load(m_wantedFirst, m_wantedLast);
-            // Include the next row, whose section start depends on this page's
-            // last
+            // Include the next row, whose section start depends on this page's last
             updateSectionStarts(first, first + int(rows.size()));
             m_error.clear();
             emit changed();

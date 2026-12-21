@@ -79,9 +79,8 @@ protected:
     void loadPage(int page);
     // Lists onlyBooks: filtered, sorted and sectioned locally, matching the server's lists
     void showListedBooks();
-    // Shows rows that are all loaded at once. Unless keepSections, with no sections; with it,
-    // sectioned as showListedBooks() set them up.
-    void showRows(const QVariantList &rows, bool keepSections = false);
+    // Shows rows that are all loaded at once, with no sections
+    void showRows(const QVariantList &rows);
     // Saves the list's first rows, if it's cached and they've changed
     void saveCache();
     void setError(const QString &error);
@@ -150,6 +149,8 @@ private:
     // BookOrbit's lead edition as saved details say, then the lowest id. opened is when each
     // file was last opened.
     int shownRecord(const QList<QVariantMap> &records, const QHash<QString, qint64> &opened) const;
+    // Puts rows that are all loaded into the model, keeping the sections set up
+    void fillRows(const QVariantList &rows);
     // A row for a record, sectioned by day if the list is
     QVariantMap decorateBook(const QVariantMap &book) const;
     // Marks which rows from first to last start a section
