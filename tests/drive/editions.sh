@@ -9,18 +9,16 @@ set -eu
 out=/test/out
 mkdir -p "$out"
 
-# The fake server, built beside the tests (make test uses the same build folder)
-(cd /out/tests && "$PB_SDK_USR/local/qt6/bin/qmake" PLATFORM=linux /src/tests/tests.pro >/dev/null \
-    && make -j"$(nproc)" sub-drive >/dev/null)
+bash /src/tests/drive/buildserver.sh
 
 # The app's own folder. On the PC build inkview's paths are relative to the working folder,
 # so the log, covers, downloads and the default database all live in ./system: this keeps
 # the emulator's own away from the drive.
 rm -rf "$out/pc"
 mkdir -p "$out/pc/system/mnt/ext1" "$out/pc/system/cache"
-cp -r /out/pc/system/language /out/pc/system/themes "$out/pc/system/"
+cp -R /out/pc/system/language /out/pc/system/themes "$out/pc/system/"
 mkdir "$out/pc/system/config"
-find /out/pc/system/config -mindepth 1 -maxdepth 1 ! -name 'pbookorbit.*' -exec cp -r {} "$out/pc/system/config/" \;
+find /out/pc/system/config -mindepth 1 -maxdepth 1 ! -name 'pbookorbit.*' -exec cp -R {} "$out/pc/system/config/" \;
 ln -s /out/pc/system/fonts "$out/pc/system/fonts"
 
 rm -f "$out/test.db"
@@ -51,6 +49,17 @@ hold() {
 }
 shot() {
     import -window root -crop 632x840+0+0 "$out/$1.png"
+}
+
+# Series, then Dune: a view of every library
+every_library_dune() {
+    tap 390 790
+    tap 300 225
+}
+# Dune's Book info, from the menu of the list's first row
+dune_info() {
+    hold 256 230
+    tap 420 222 4
 }
 
 # The Books library
@@ -86,20 +95,16 @@ authors() {
     stop
 }
 
-# Series, then Dune: a view of every library
 series_books() {
     start
-    tap 390 790
-    tap 300 225
+    every_library_dune
     shot series-books
     stop
 }
 
-# Dune's Book info, from the library's menu for it
 book_info() {
     start
-    hold 256 230
-    tap 420 222 4
+    dune_info
     shot book-info
     stop
 }
@@ -107,8 +112,7 @@ book_info() {
 # Dune's editions in the Books library, from its Book info's Edition field
 editions() {
     start
-    hold 256 230
-    tap 420 222 4
+    dune_info
     tap 500 410 4
     shot editions
     stop
@@ -117,10 +121,8 @@ editions() {
 # Dune's editions in every library, from a view of every library
 editions_every_library() {
     start
-    tap 390 790
-    tap 300 225
-    hold 256 230
-    tap 420 222 4
+    every_library_dune
+    dune_info
     tap 500 330 4
     shot editions-every-library
     stop
@@ -129,10 +131,8 @@ editions_every_library() {
 # Dune's Book info from a view of every library, on the audiobook
 book_info_audiobook() {
     start
-    tap 390 790
-    tap 300 225
-    hold 256 230
-    tap 420 222 4
+    every_library_dune
+    dune_info
     tap 345 451 4
     shot book-info-audiobook
     stop
@@ -167,8 +167,7 @@ download_carl() {
 # The download dialog for Dune in a view of every library, with two audiobook editions
 download_dune() {
     start
-    tap 390 790
-    tap 300 225
+    every_library_dune
     tap 300 230 5
     shot download-dune
     stop

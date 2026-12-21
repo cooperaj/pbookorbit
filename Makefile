@@ -23,8 +23,9 @@ run-offline:
 # another. Both build in build/fake, so the emulator there has its own settings, covers and
 # downloads. ROUTES picks the server's responses (see tests/drive/fakeserver.sh).
 FAKE := PB_BUILD_DIR=build/fake PB_NETWORK=pbookorbit-fake
+# exec makes the script the container's first process, the one Ctrl-C goes to
 fake-server:
-	echo "ROUTES=$(ROUTES) bash /src/tests/drive/fakeserver.sh" | $(FAKE) PB_NETWORK_ALIAS=fakeserver $(PB) shell .
+	echo "ROUTES=$(ROUTES) exec bash /src/tests/drive/fakeserver.sh" | $(FAKE) PB_NETWORK_ALIAS=fakeserver $(PB) shell .
 
 run-fake:
 	$(FAKE) PB_ENV="PBOOKORBIT_DB=/out/fake/test.db $(PB_ENV)" $(PB) run .
