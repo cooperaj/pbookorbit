@@ -38,6 +38,7 @@
         <file>qml/CollectionMenu.qml</file>
         <file>qml/FormDialog.qml</file>
         <file>qml/NameDialog.qml</file>
+        <file>qml/AddToCollectionDialog.qml</file>
         <file>qml/DialogButtons.qml</file>
         <file>qml/PageHeader.qml</file>
         <file>qml/Line.qml</file>

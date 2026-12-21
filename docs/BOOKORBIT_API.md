@@ -31,6 +31,8 @@ the details.
 | `GET /books/files/:fileId/download` | Downloads |
 | `GET /collections` | Collections |
 | `POST /collections`, `PATCH /collections/:id`, `DELETE /collections/:id` | Making, renaming and deleting a collection |
+| `POST /collections/membership` | Add to collection's list, and which have the book |
+| `POST /collections/:id/books`, `DELETE /collections/:id/books` | Adding a book to a collection, and removing one |
 | `POST /collections/:id/books/query` | A collection's books, and the details of its row in Collections |
 | `POST /collections/:id/books/jump-buckets` | A collection's A-Z rail |
 | `GET /series` | Series, and an author's series |
@@ -143,6 +145,11 @@ On a 401 the client refreshes and retries the request once.
 - `PATCH /collections/:id` with `{name}` renames one. A name the user already has gets 409,
   here and when making one. The server doesn't trim names, and takes up to 255 characters.
 - `DELETE /collections/:id` deletes one, with an empty reply (204). Its books stay.
+- `POST /collections/membership` with `{bookIds}` returns the user's own collections, each
+  with `memberCount`, how many of those books are in it.
+- `POST /collections/:id/books` and `DELETE /collections/:id/books`, both with `{bookIds}`,
+  add and remove books. Linked editions are separate books here: the app adds the edition a
+  row shows, and removes every edition the row stands for.
 
 ## Authors and series
 

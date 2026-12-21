@@ -53,13 +53,29 @@ void CollectionList::loadPage(int, int generation)
             row.insert("formats", QStringList());
             m_rows.append(withSavedDetails(row));
         }
-        m_database->transaction([this, &entries]() { m_database->saveCollections(entries); });
+        m_database->transaction([this, &entries]() {
+            m_database->saveCollections(entries);
+            // An empty one isn't looked up, which would drop the books it had
+            for (const QVariantMap &entry : std::as_const(entries)) {
+                if (entry.value("bookCount").toInt() == 0)
+                    m_database->saveCollectionBooks(entry.value("id").toInt(), {});
+            }
+        });
         m_loaded = true;
         pageLoaded(false, {});
     }, [this, generation](const QString &error) {
         if (generation == m_generation)
             setError(error);
     });
+}
+
+bool CollectionList::isOwn(int collectionId) const
+{
+    for (const QVariantMap &row : shownRows()) {
+        if (row.value("id").toInt() == collectionId)
+            return row.value("isOwner").toBool();
+    }
+    return false;
 }
 
 void CollectionList::create(const QString &name)
@@ -80,6 +96,35 @@ void CollectionList::remove(int collectionId)
     sendChange("remove", "DELETE", QString("/collections/%1").arg(collectionId));
 }
 
+void CollectionList::addBook(const QVariantMap &collection, int bookId)
+{
+    const int collectionId = collection.value("id").toInt();
+    sendChange("addBook", "POST", QString("/collections/%1/books").arg(collectionId),
+               QJsonDocument(QJsonObject{{"bookIds", QJsonArray{bookId}}}),
+               [this, collection, collectionId, bookId](const QVariantMap &) {
+        // For offline, as its next lookup would save them, newest first
+        QVariantList saved = m_database->collectionBookIds(collectionId);
+        saved.removeAll(bookId);
+        saved.prepend(bookId);
+        m_database->transaction([&]() {
+            m_database->addCollection(collection);
+            m_database->saveCollectionBooks(collectionId, saved);
+        });
+    });
+}
+
+void CollectionList::removeBooks(int collectionId, const QVariantList &bookIds)
+{
+    sendChange("removeBooks", "DELETE", QString("/collections/%1/books").arg(collectionId),
+               QJsonDocument(QJsonObject{{"bookIds", QJsonArray::fromVariantList(bookIds)}}),
+               [this, collectionId, bookIds](const QVariantMap &) {
+        QVariantList saved = m_database->collectionBookIds(collectionId);
+        for (const QVariant &id : bookIds)
+            saved.removeAll(id.toInt());
+        m_database->transaction([&]() { m_database->saveCollectionBooks(collectionId, saved); });
+    });
+}
+
 void CollectionList::sendChange(const QString &change, const QByteArray &method, const QString &path,
                                 const QJsonDocument &body, std::function<void(const QVariantMap &)> onDone)
 {
@@ -93,6 +138,37 @@ void CollectionList::sendChange(const QString &change, const QByteArray &method,
         },
         [this, change](int status, const QString &message) {
             emit changeFailed(change, status, message);
+        });
+}
+
+void CollectionList::findChoices(const QVariantList &bookIds)
+{
+    const int asked = ++m_choicesAsked;
+    // [{id, name, memberCount, ...}]: the user's own, memberCount being how many of these
+    // books are in it
+    m_session->request("POST", "/collections/membership",
+        QJsonDocument(QJsonObject{{"bookIds", QJsonArray::fromVariantList(bookIds)}}),
+        [this, asked](const QByteArray &data) {
+            if (asked != m_choicesAsked)
+                return;
+            QList<QVariantMap> found;
+            for (const QJsonValue &value : QJsonDocument::fromJson(data).array()) {
+                QVariantMap collection = value.toObject().toVariantMap();
+                collection.insert("hasBook", collection.take("memberCount").toInt() > 0);
+                found.append(collection);
+            }
+            std::stable_sort(found.begin(), found.end(), [](const QVariantMap &a, const QVariantMap &b) {
+                return QString::localeAwareCompare(a.value("name").toString().toLower(),
+                                                   b.value("name").toString().toLower()) < 0;
+            });
+            QVariantList choices;
+            for (const QVariantMap &collection : std::as_const(found))
+                choices.append(collection);
+            emit choicesFound(choices);
+        },
+        [this, asked](int, const QString &message) {
+            if (asked == m_choicesAsked)
+                emit choicesFailed(message);
         });
 }
 

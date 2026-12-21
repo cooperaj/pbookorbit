@@ -15,7 +15,7 @@ Window {
     // briefly leaves neither focused.
     readonly property bool typing: (loginPage.visible && loginPage.typing)
                                    || (searchPage.visible && searchPage.typing)
-                                   || collectionNameDialog.typing
+                                   || collectionNameDialog.typing || addToCollectionDialog.typing
     onTypingChanged: Qt.callLater(() => eink.setDynamicUpdates(root.typing))
 
     // Search page, over everything else. Each search starts with the lists' content type
@@ -463,7 +463,8 @@ Window {
                                         || deleteDialog.visible || downloadDialog.visible
                                         || findBooksDialog.visible || bookInfoPage.menuOpen
                                         || collectionMenu.visible || collectionNameDialog.visible
-                                        || deleteCollectionDialog.visible
+                                        || deleteCollectionDialog.visible || addToCollectionDialog.visible
+                                        || collectionNotice.visible
     // Opened while a list settles after scrolling: end A2 now, so the full-quality redraw
     // comes with the menu or dialog rather than a moment later, while it's being read
     onOverlayOpenChanged: {
@@ -551,7 +552,7 @@ Window {
                    : qsTr("Books in your BookOrbit library show here.")
         onRowsWanted: (first, last) => bookOrbit.library.load(first, last)
         onBookClicked: (book) => root.openBook(book)
-        onBookHeld: (row) => bookMenu.open(row)
+        onBookHeld: (row) => bookMenu.openInCollection(row, -1)
     }
 
     GroupListPage {
@@ -845,7 +846,7 @@ Window {
         menus: listMenus
         onBack: root.searching = false
         onBookClicked: (book) => root.openBook(book)
-        onBookHeld: (row) => bookMenu.open(row)
+        onBookHeld: (row) => bookMenu.openInCollection(row, -1)
     }
 
     AuthorInfoPage {
@@ -895,7 +896,10 @@ Window {
             root.closeBooksOf()
         }
         onBookClicked: (book) => root.openBook(book)
-        onBookHeld: (row) => bookMenu.open(row)
+        onBookHeld: (row) => {
+            const collectionId = root.booksOfField === "collection" ? Number(root.booksOfValues[0]) : -1
+            bookMenu.openInCollection(row, bookOrbit.collections.isOwn(collectionId) ? collectionId : -1)
+        }
     }
 
     BookInfoPage {
@@ -921,6 +925,9 @@ Window {
             root.showingInfo = true
         }
         onBooksOfChosen: (field, values) => root.openBooksOf(field, values)
+        onAddToCollectionChosen: (book) => addToCollectionDialog.ask(book)
+        // Every edition the row stands for, or the book would stay
+        onRemoveFromCollectionChosen: (book, id) => bookOrbit.collections.removeBooks(id, Books.recordIds(book))
         onDeleteChosen: (book) => deleteDialog.ask(book)
         onOpenWithChosen: (target, app) => root.openWith(target, app)
     }
@@ -1018,18 +1025,72 @@ Window {
             }
         }
     }
+    AddToCollectionDialog {
+        id: addToCollectionDialog
+        objectName: "addToCollectionDialog"
+        anchors.fill: parent
+        onAdded: (book, collection) => collectionNotice.say(
+            // The system's text has %s for the book, then the collection
+            [book.title, collection.name].reduce((text, name) => text.replace("%s", () => name),
+                qsTr("Book %s was added to the Collection %s", "@BookXAddedToCollectionY")))
+    }
+
+    // Says a book was added to a collection, for a few seconds, as the system library does,
+    // or why one wasn't removed
+    SystemDialog {
+        id: collectionNotice
+        objectName: "collectionNotice"
+        anchors.fill: parent
+        property bool failed: false
+
+        function say(text) {
+            failed = false
+            message = text
+            visible = true
+        }
+
+        function sayFailed(text) {
+            failed = true
+            message = text
+            visible = true
+        }
+
+        icon: failed ? "icon_error" : "icon_information"
+        buttons: failed ? [[qsTr("Close", "@Close"), "close"]] : []
+        onPressed: visible = false
+
+        Timer {
+            running: collectionNotice.visible && !collectionNotice.failed
+            interval: 3000
+            onTriggered: collectionNotice.visible = false
+        }
+        // No need to wait for it
+        MouseArea {
+            parent: collectionNotice
+            anchors.fill: parent
+            enabled: !collectionNotice.failed
+            onClicked: collectionNotice.visible = false
+        }
+    }
+
     Connections {
         target: bookOrbit.collections
-        function onChangeDone() {
+        function onChangeDone(change) {
             // The Collections view loads its list whenever it opens. With it open, or under
-            // the pages over it, it needs loading now.
-            if (root.showingCollections)
+            // the pages over it, it needs loading now. A collection made for a book is
+            // followed by adding it.
+            if (root.showingCollections && !(change === "create" && addToCollectionDialog.waiting))
                 bookOrbit.collections.load()
+            // The books that are left
+            if (change === "removeBooks" && root.showingBooksOf && root.booksOfField === "collection")
+                root.applyBooksOf(root.booksOfQuery)
         }
         function onChangeFailed(change, status, message) {
             // Gone from the server since the list loaded
             if (status === 404 && root.showingCollections)
                 bookOrbit.collections.load()
+            if (change === "removeBooks")
+                collectionNotice.sayFailed(message)
         }
     }
 
@@ -1038,6 +1099,7 @@ Window {
         target: bookOrbit.session
         function onEnded() {
             collectionNameDialog.close()
+            addToCollectionDialog.cancel()
             deleteCollectionDialog.visible = false
         }
     }

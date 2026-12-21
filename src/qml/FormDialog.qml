@@ -3,7 +3,8 @@ import QtQuick.Controls
 import "units.js" as Units
 
 // A dialog with a text field, like the system library's for collections, measured on an Era
-// Color: a title with a cross, a boxed field, and what the dialog adds below it (NameDialog). It sits where the keyboard won't cover it.
+// Color: a title with a cross, a boxed field, and what the dialog adds below it (NameDialog,
+// AddToCollectionDialog). It sits where the keyboard won't cover it.
 //
 // show() opens it. Enter, or accept(), sends accepted() with the text, unless it's empty,
 // and the dialog stays, waiting, until close() or fail().

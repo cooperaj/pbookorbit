@@ -3,16 +3,28 @@ import "books.js" as Books
 
 // A book's menu (see RowMenu), modelled on the system library's.
 //
-// Items: Book info, All books of author, All books of series (if in one), Delete (if on the
+// Items: Book info, Add to collection (online), Remove from collection (online, in one of
+// the user's own), All books of author, All books of series (if in one), Delete (if on the
 // device) and Open with, which expands in place to list the system's apps for the format.
-// The system menu also has Mark as read, Add to collection, Add to Favorites and Select.
+// The system menu also has Mark as read, Add to Favorites and Select.
 RowMenu {
     id: bookMenu
     // The book's list entry
     property var book: ({})
+    // The user's own collection whose books the list shows, or -1
+    property int collectionId: -1
+
+    // open(), for a row in a collection's list
+    function openInCollection(row, id) {
+        open(row)
+        collectionId = id
+    }
+
     signal infoChosen(var book)
     // field is "author" or "series", values the names to match
     signal booksOfChosen(string field, var values)
+    signal addToCollectionChosen(var book)
+    signal removeFromCollectionChosen(var book, int collectionId)
     signal deleteChosen(var book)
     // target as in openWithTarget, app one of its apps
     signal openWithChosen(var target, var app)
@@ -37,6 +49,26 @@ RowMenu {
         onClicked: {
             bookMenu.close()
             bookMenu.infoChosen(bookMenu.book)
+        }
+    }
+    PopupMenuItem {
+        objectName: "addToCollection"
+        visible: bookOrbit.session.online
+        icon: "e3_menu_add_to_shelf"
+        text: qsTr("Add to collection", "@AddToShelf")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.addToCollectionChosen(bookMenu.book)
+        }
+    }
+    PopupMenuItem {
+        objectName: "removeFromCollection"
+        visible: bookOrbit.session.online && bookMenu.collectionId >= 0
+        icon: "remove"
+        text: qsTr("Remove from collection", "@RemoveFromShelf")
+        onClicked: {
+            bookMenu.close()
+            bookMenu.removeFromCollectionChosen(bookMenu.book, bookMenu.collectionId)
         }
     }
     PopupMenuItem {

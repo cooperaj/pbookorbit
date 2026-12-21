@@ -43,10 +43,12 @@ Two components extend the frame with their own row:
 `RowMenu` is the menu that holding a row opens, with the frame on the row, the fade around
 it and the arrow. `BookMenu` and `CollectionMenu` fill it.
 
-`CollectionList` makes, renames and deletes collections on the server. Offline none of this
-is offered. It says when a change is done and `main.qml` loads the list again if the
-Collections view is open. `NameDialog` asks for a collection's name. It's a `FormDialog`,
-which stays open until the server answers, so a name already used can be changed.
+`CollectionList` makes, renames and deletes collections, and adds and removes their books,
+on the server. Offline none of this is offered. It says when a change is done and
+`main.qml` loads the list again if the Collections view is open. `NameDialog` asks for a
+collection's name and `AddToCollectionDialog` which collection a book goes in. Both are a
+`FormDialog`, which stays open until the server answers, so a name already used can be
+changed.
 
 Series and authors take the content type and Downloaded only (`GroupList::setQuery()`),
 keeping the groups with matching books and counting only those. Filtering by format needs

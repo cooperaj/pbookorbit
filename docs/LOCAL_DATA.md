@@ -68,7 +68,8 @@ one library's, since counts differ by library. Each entry has:
 Only rows that have been on screen are looked up, once each time their list loads,
 starting with those in view. Series and authors are looked up about twenty to a request,
 collections one at a time, since books don't say which collections they're in; a
-collection's lookup also saves its book ids to `collection_books`. Filtering authors by
+collection's lookup also saves its book ids to `collection_books`, as does adding or
+removing a book. Filtering authors by
 format needs every author's books, so choosing Ebooks or Audiobooks looks them all up.
 
 Rows show the saved details until a lookup replaces them, and keep them if it fails. Once

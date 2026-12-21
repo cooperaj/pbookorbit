@@ -44,8 +44,13 @@
   meaning to: consider ignoring Home for a second after a page closes.
 - Check on the device that downloaded books show in the system library without a reboot
   (the app asks the scanner to scan; see NOTES.md for what else could be done).
-- Book menu: the system's menu also has Mark as read, Add to collection, Add to Favorites,
-  Select and Open with; the Book info page has a favourite heart and CHOOSE ACTION.
+- Reconnect in the menu sometimes does nothing. Seen once on the Era Color (21 December
+  2026): Wi-Fi was back on, but the offline mark stayed and no rows came. A second try
+  reconnected on the tap that opened the menu, before Reconnect could be tapped. Next time,
+  copy `pbookorbit.log` before restarting the app, which replaces it. While a connection
+  attempt is waiting for the server (up to 30 seconds), Reconnect joins it and shows nothing.
+- Book menu: the system's menu also has Mark as read, Add to Favorites and
+  Select; the Book info page has a favourite heart and CHOOSE ACTION.
 - Deleting a book asks the scanner to scan again: check on the device that the book also
   leaves the system library. KOReader's `.sdr` folder beside the book is left in place.
 - Home screen tile: check it in night mode (the icons are black on white). Other devices

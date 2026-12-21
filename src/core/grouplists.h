@@ -16,19 +16,32 @@ public:
     CollectionList(Session *session, Database *database, Details *details, GroupDetails *groupDetails,
                    QObject *parent = nullptr);
 
+    // Whether a listed collection is the user's own, so can be changed
+    Q_INVOKABLE bool isOwn(int collectionId) const;
+
     // Change the user's own collections on the server, online only. Each ends in
-    // changeDone() or changeFailed(), with its name: "create", "rename" or "remove". The
-    // list isn't loaded again, as it may not be on screen.
+    // changeDone() or changeFailed(), with its name: "create", "rename", "remove", "addBook"
+    // or "removeBooks". The list isn't loaded again, as it may not be on screen.
     Q_INVOKABLE void create(const QString &name);
     Q_INVOKABLE void rename(int collectionId, const QString &name);
     // Its books stay in the library
     Q_INVOKABLE void remove(int collectionId);
+    // One edition of a book, and all those a row stands for
+    Q_INVOKABLE void addBook(const QVariantMap &collection, int bookId);
+    Q_INVOKABLE void removeBooks(int collectionId, const QVariantList &bookIds);
+
+    // Asks for the user's own collections to add a book to, by name, as choicesFound() with
+    // hasBook set on those with any of these records, or choicesFailed(). A new call drops
+    // the last one's answer.
+    Q_INVOKABLE void findChoices(const QVariantList &bookIds);
 
 signals:
     // collection is the new one, for "create"
     void changeDone(const QString &change, const QVariantMap &collection);
     // status is the server's (409 for a name already used), or 0 without a reply
     void changeFailed(const QString &change, int status, const QString &message);
+    void choicesFound(const QVariantList &collections);
+    void choicesFailed(const QString &message);
 
 protected:
     void loadPage(int page, int generation) override;
@@ -47,6 +60,9 @@ private:
     // Looks up a collection's books from page onwards, for its covers, authors, formats,
     // count and book ids
     void lookUpCollection(int collectionId, int page, int generation);
+
+    // Bumped by findChoices(), so an earlier call's answer is dropped
+    int m_choicesAsked = 0;
 };
 
 // The series: {id, name, bookCount, covers (first two books), authors, formats,

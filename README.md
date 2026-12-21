@@ -15,7 +15,8 @@ one of the device's built-in apps rather than a port of something else.
   with the A-Z rail and page through with the page keys.
 - Tabs for collections, series and authors, with series and authors filtered to ebooks,
   audiobooks or downloaded books like the library. While online you can make collections,
-  and hold one of yours to rename or delete it.
+  and hold one of yours to rename or delete it. A book's menu adds it to a collection, or
+  takes it out of the one you're looking at.
 - If your server has several libraries, each view's filter menu chooses which one it
   shows. The library shows one at a time; the other views can show every library too.
   The library, Series and Authors keep their choice for next time.

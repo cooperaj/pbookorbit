@@ -192,6 +192,21 @@ AppTestCase {
         compare(collectionRequests(), 1, "the server isn't asked again")
     }
 
+    // Emptied somewhere else, so its books are never looked up again
+    function test_offlineLeavesOutACollectionEmptiedOnTheServer() {
+        openCollections()
+        tryVerify(() => rows() === "Classics (2), Empty Shelf (0), Space Opera (1)", 5000)
+        fakeServer.respondJson("GET", collections, 200, [{id: 2, name: "Classics", bookCount: 0, isOwner: true}])
+        tap("LibraryTab")
+        tap("CollectionsTab")
+        tryVerify(() => rows() === "Classics (0)", 5000, "emptied: " + rows())
+
+        reopen({offline: true, books: [Object.assign({}, dune, {file: "Dune.epub"})]})
+        tap("CollectionsTab")
+
+        expectText("No collections")
+    }
+
     // Back online, the server's collections replace the offline ones
     function test_reconnectingShowsTheServersCollections() {
         open(savedSession, {offline: true, books: [Object.assign({}, dune, {file: "Dune.epub"})]})
