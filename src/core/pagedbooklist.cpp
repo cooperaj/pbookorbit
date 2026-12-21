@@ -139,9 +139,7 @@ void PagedBookList::setLibraryPaths(int libraryId)
 {
     m_path = Session::booksPath(libraryId);
     m_jumpPath = libraryId < 0 ? QString() : m_path + "/jump-buckets";
-    m_companionsPath = m_path;
-    // With every type listed, an audiobook's ebook record is in the list too
-    m_mergePairs = m_formats.isEmpty();
+    m_rowLibrary = libraryId;
 }
 
 QVariantList PagedBookList::localBooksIn(int libraryId) const
@@ -185,8 +183,10 @@ void PagedBookList::clearRows()
 
 QJsonObject PagedBookList::bookQuery() const
 {
+    // collapseLinked: one card per work, BookOrbit's choice of its linked editions
     QJsonObject query{
         {"sort", QJsonArray{QJsonObject{{"field", m_sortField}, {"dir", m_sortDescending ? "desc" : "asc"}}}},
+        {"collapseLinked", true},
     };
 
     QJsonArray rules = m_rules;
@@ -213,18 +213,33 @@ QString PagedBookList::sortKey(const QVariantMap &book, const QString &field) co
 
 void PagedBookList::showListedBooks()
 {
-    // BookOrbit gives no last read date per book, so last read is when the system's reader
-    // last opened the book's files, where its library can be read, newest first, then the
-    // books never opened by title. Elsewhere it's by title, unsectioned.
-    const bool lastRead = m_sortField == "lastReadAt";
-    std::optional<QHash<QString, qint64>> openedOrNone;
-    if (lastRead) {
-        QStringList paths;
-        for (const QVariant &value : std::as_const(m_onlyBooks))
-            paths += value.toMap().value("devicePaths").toStringList();
-        openedOrNone = systemlibrary::lastOpened(paths);
+    // A work's records (linked editions on the device) become one row. Its last open, and
+    // which record a work shows, need when the system's reader last opened each file, where
+    // its library can be read. BookOrbit gives no last read date per book, so last read is
+    // that, newest first, then the books never opened by title. Elsewhere it's by title,
+    // unsectioned.
+    QHash<QString, QList<QVariantMap>> byKey;
+    QStringList keys;   // in the order first seen
+    for (const QVariant &value : std::as_const(m_onlyBooks)) {
+        const QVariantMap book = value.toMap();
+        const QString key = workKey(book);
+        if (!byKey.contains(key))
+            keys.append(key);
+        byKey[key].append(book);
     }
-    const bool openTimes = openedOrNone.has_value();
+
+    const bool lastRead = m_sortField == "lastReadAt";
+    QStringList paths;
+    for (const QString &key : std::as_const(keys)) {
+        if (!lastRead && byKey.value(key).size() < 2)
+            continue;
+        for (const QVariantMap &record : byKey.value(key))
+            paths += record.value("devicePaths").toStringList();
+    }
+    std::optional<QHash<QString, qint64>> openedOrNone;
+    if (!paths.isEmpty())
+        openedOrNone = systemlibrary::lastOpened(paths);
+    const bool openTimes = lastRead && openedOrNone.has_value();
     const QHash<QString, qint64> opened = openedOrNone.value_or(QHash<QString, qint64>());
     m_sections = !sectioned() ? Sections::None
                : isLetterSort(m_sortField) ? Sections::Starts
@@ -233,17 +248,6 @@ void PagedBookList::showListedBooks()
     const bool byTitle = lastRead;
     const QString field = byTitle ? QString("title") : m_sortField;
 
-    // Records of the same book (an ebook and audiobook stored separately) become one row,
-    // the ebook's, with both formats
-    QHash<QString, QList<QVariantMap>> byKey;
-    QStringList keys;   // in the order first seen
-    for (const QVariant &value : std::as_const(m_onlyBooks)) {
-        const QVariantMap book = value.toMap();
-        const QString key = companionKey(book);
-        if (!byKey.contains(key))
-            keys.append(key);
-        byKey[key].append(book);
-    }
     QList<QPair<QString, QVariantMap>> books;   // sort key, row
     for (const QString &key : std::as_const(keys)) {
         QList<QVariantMap> records = byKey.value(key);
@@ -255,15 +259,7 @@ void PagedBookList::showListedBooks()
         }
         if (!wanted)
             continue;
-        int shown = 0;
-        for (int i = 0; i < records.size(); i++) {
-            const QVariantList variants = ownVariants(records.at(i));
-            if (!variants.isEmpty() && variants.first().toMap().value("kind") == "ebook") {
-                shown = i;
-                break;
-            }
-        }
-        QVariantMap book = records.takeAt(shown);
+        QVariantMap book = records.takeAt(records.size() > 1 ? shownRecord(records, opened) : 0);
         if (openTimes) {
             // Its latest open, of any of its records' files
             qint64 latest = 0;
@@ -275,7 +271,7 @@ void PagedBookList::showListedBooks()
                 book.insert("lastOpenedAt", QDateTime::fromSecsSinceEpoch(latest, QTimeZone::UTC).toString(Qt::ISODate));
         }
         QVariantMap row = decorateBook(book);
-        addCompanions(row, records, false);
+        addEditions(row, records);
         books.append({sortKey(book, field), row});
     }
     const bool descending = m_sortDescending && !byTitle;
@@ -309,6 +305,16 @@ void PagedBookList::showListedBooks()
         rows.append(row);
     }
 
+    showRows(rows, true);
+}
+
+void PagedBookList::showRows(const QVariantList &rows, bool keepSections)
+{
+    if (!keepSections) {
+        m_sections = Sections::None;
+        clearJumpSections();
+    }
+
     // Everything is already loaded
     m_listGeneration = m_queryGeneration;
     m_total = rows.size();
@@ -319,6 +325,40 @@ void PagedBookList::showListedBooks()
     updateSectionStarts(0, rows.size() - 1);
     jumpSectionsLoaded();
     emit changed();
+}
+
+int PagedBookList::shownRecord(const QList<QVariantMap> &records, const QHash<QString, qint64> &opened) const
+{
+    const auto lastOpen = [&opened](const QVariantMap &record) {
+        qint64 latest = 0;
+        for (const QString &path : record.value("devicePaths").toStringList())
+            latest = qMax(latest, opened.value(path));
+        return latest;
+    };
+    const auto isLead = [this](const QVariantMap &record) {
+        return m_database->bookDetails(record.value("id").toInt()).value("linkIsLead").toBool();
+    };
+
+    int shown = 0;
+    for (int i = 1; i < records.size(); i++) {
+        const QVariantMap &record = records.at(i);
+        const QVariantMap &best = records.at(shown);
+        const qint64 opens = lastOpen(record), bestOpens = lastOpen(best);
+        if (opens != bestOpens) {
+            if (opens > bestOpens)
+                shown = i;
+            continue;
+        }
+        const bool lead = isLead(record), bestLead = isLead(best);
+        if (lead != bestLead) {
+            if (lead)
+                shown = i;
+            continue;
+        }
+        if (record.value("id").toInt() < best.value("id").toInt())
+            shown = i;
+    }
+    return shown;
 }
 
 // A date bucket's section label, like the system library's dates: "2026/10/23" for a day,
@@ -444,52 +484,42 @@ void PagedBookList::loadPage(int page)
             const QJsonObject result = doc.object();
             const int total = result.value("total").toInt();
             m_details->updateSavedBooks(result.value("items").toArray());
-            QVariantList books;
-            QVariantList records;
-            for (const QJsonValue &item : result.value("items").toArray()) {
-                records.append(item.toObject().toVariantMap());
-                books.append(decorateBook(records.last().toMap()));
-            }
+            QVariantList rows;
+            for (const QJsonValue &item : result.value("items").toArray())
+                rows.append(decorateBook(item.toObject().toVariantMap()));
 
-            // Shown once merged with their companions, so an ebook and its audiobook don't
-            // show as two rows first
-            lookUpCompanions(records, books, generation,
-                [this, page, generation, total](const QVariantList &rows) {
-                    if (generation != m_queryGeneration)
-                        return;
-                    m_loadingPages.remove(page);
-                    m_loadedPages.insert(page);
-                    // A new query's first page resets the list to the right length. Cached
-                    // rows stay until their pages load, so the list doesn't jump back to the
-                    // top.
-                    const bool firstPage = m_listGeneration != generation;
-                    if (firstPage) {
-                        m_listGeneration = generation;
-                        m_total = total;
-                        if (m_cached)
-                            m_model.resize(m_total);
-                        else
-                            m_model.reset(m_total);
-                        m_cached = false;
-                    }
-                    const int first = page * PAGE_SIZE;
-                    m_model.setBooks(first, rows);
-                    // Series numbers can still be loading; until then, no rail rather
-                    // than the old one
-                    if (firstPage)
-                        showJumpSections(m_jumpSectionsLoaded ? m_jumpSections : QVariantList());
-                    if (!m_cacheName.isEmpty() && first < CACHED_ROWS) {
-                        m_cacheDirty = true;
-                        m_cacheTimer.start();
-                    }
-                    if (firstPage && m_wantedLast >= 0)
-                        load(m_wantedFirst, m_wantedLast);
-                    // Include the next row, whose section start depends on this page's
-                    // last. Hidden rows pass their section boxes on to the next row.
-                    updateSectionStarts(first, first + int(rows.size()));
-                    m_error.clear();
-                    emit changed();
-                });
+            m_loadingPages.remove(page);
+            m_loadedPages.insert(page);
+            // A new query's first page resets the list to the right length. Cached
+            // rows stay until their pages load, so the list doesn't jump back to the
+            // top.
+            const bool firstPage = m_listGeneration != generation;
+            if (firstPage) {
+                m_listGeneration = generation;
+                m_total = total;
+                if (m_cached)
+                    m_model.resize(m_total);
+                else
+                    m_model.reset(m_total);
+                m_cached = false;
+            }
+            const int first = page * PAGE_SIZE;
+            m_model.setBooks(first, rows);
+            // Series numbers can still be loading; until then, no rail rather
+            // than the old one
+            if (firstPage)
+                showJumpSections(m_jumpSectionsLoaded ? m_jumpSections : QVariantList());
+            if (!m_cacheName.isEmpty() && first < CACHED_ROWS) {
+                m_cacheDirty = true;
+                m_cacheTimer.start();
+            }
+            if (firstPage && m_wantedLast >= 0)
+                load(m_wantedFirst, m_wantedLast);
+            // Include the next row, whose section start depends on this page's
+            // last
+            updateSectionStarts(first, first + int(rows.size()));
+            m_error.clear();
+            emit changed();
         },
         [this, page, generation](const QString &error) {
             if (generation != m_queryGeneration)
@@ -497,71 +527,6 @@ void PagedBookList::loadPage(int page)
             m_loadingPages.remove(page);   // try again when it is next on screen
             setError(error);
         });
-}
-
-void PagedBookList::lookUpCompanions(const QVariantList &books, const QVariantList &rows, int generation,
-                                     std::function<void(const QVariantList &rows)> then)
-{
-    if (books.isEmpty()) {
-        then(rows);
-        return;
-    }
-
-    // Every record of the books on the page, ignoring the list's filter
-    const QJsonObject query{
-        {"filter", companionsFilter(books)},
-        {"pagination", QJsonObject{{"page", 0}, {"size", COMPANIONS_PAGE_SIZE}}},
-    };
-    m_session->callJson("POST", m_companionsPath, QJsonDocument(query),
-        [this, books, rows, generation, then](const QJsonDocument &doc) {
-            if (generation != m_queryGeneration)
-                return;
-            QVariantList merged = rows;
-            QHash<QString, QList<QVariantMap>> byKey;
-            for (const QJsonValue &item : doc.object().value("items").toArray()) {
-                const QVariantMap record = item.toObject().toVariantMap();
-                byKey[companionKey(record)].append(record);
-            }
-
-            // Rows that would be hidden if their ebook record is listed too, for lists
-            // where that isn't certain: (row, companions)
-            QList<std::pair<int, QList<QVariantMap>>> maybeHidden;
-            for (int i = 0; i < books.size(); i++) {
-                const QVariantMap book = books.at(i).toMap();
-                QList<QVariantMap> companions;
-                for (const QVariantMap &record : byKey.value(companionKey(book))) {
-                    if (record.value("id") != book.value("id"))
-                        companions.append(record);
-                }
-                if (companions.isEmpty())
-                    continue;
-                QVariantMap row = merged.at(i).toMap();
-                addCompanions(row, companions, m_mergePairs);
-                merged[i] = row;
-                if (checksPairs()) {
-                    QVariantMap hiddenRow = rows.at(i).toMap();
-                    addCompanions(hiddenRow, companions, true);
-                    if (hiddenRow.value("hidden").toBool())
-                        maybeHidden.append({i, companions});
-                }
-            }
-            if (maybeHidden.isEmpty())
-                then(merged);
-            else
-                hideListedPairs(merged, rows, maybeHidden, books, then);
-        },
-        // Unmerged, rather than not at all
-        [this, rows, generation, then](const QString &) {
-            if (generation == m_queryGeneration)
-                then(rows);
-        });
-}
-
-void PagedBookList::hideListedPairs(const QVariantList &merged, const QVariantList &,
-                                    const QList<std::pair<int, QList<QVariantMap>>> &,
-                                    const QVariantList &, std::function<void(const QVariantList &)> then)
-{
-    then(merged);
 }
 
 QVariantMap PagedBookList::decorateBook(const QVariantMap &book) const
@@ -572,25 +537,17 @@ QVariantMap PagedBookList::decorateBook(const QVariantMap &book) const
     QString dayField;
     if (m_sections == Sections::Days)
         dayField = m_sortField == "lastReadAt" ? "lastOpenedAt" : "addedAt";
-    return row(book, dayField);
+    return row(book, dayField, m_rowLibrary);
 }
 
 void PagedBookList::updateSectionStarts(int first, int last)
 {
     if (m_sections == Sections::None)
         return;
-    const auto hidden = [this](int row) { return m_model.book(row).value("hidden").toBool(); };
     for (int row = qMax(0, first); row <= last && row < m_model.count(); row++) {
         if (!m_model.isLoaded(row))
             continue;
-        if (hidden(row)) {
-            m_model.setField(row, "sectionStart", false);
-            continue;
-        }
-        // Previous visible row, skipping hidden ones
-        int previous = row - 1;
-        while (previous >= 0 && m_model.isLoaded(previous) && hidden(previous))
-            previous--;
+        const int previous = row - 1;
         if (m_sections == Sections::SeriesNumbers) {
             // Series number, which the box shows in place of seriesText
             const QVariant index = m_model.book(row).value("seriesIndex");
@@ -598,14 +555,11 @@ void PagedBookList::updateSectionStarts(int first, int last)
             m_model.setField(row, "sectionLabel", index.isNull() ? QString() : index.toString());
             m_model.setField(row, "seriesText", QString());
         } else if (m_sections == Sections::Starts) {
-            // A section starting here, or on the hidden rows just before
-            QString label;
-            for (int r = row; r > previous && label.isEmpty(); r--)
-                label = m_sectionStarts.value(r);
+            const QString label = m_sectionStarts.value(row);
             m_model.setField(row, "sectionStart", !label.isEmpty());
             m_model.setField(row, "sectionLabel", label);
         } else {
-            // A new day, if the previous visible row is loaded and on a different day.
+            // A new day, if the previous row is loaded and on a different day.
             // Otherwise its page fills this in later.
             const QString section = m_model.book(row).value("section").toString();
             m_model.setField(row, "sectionStart", previous < 0

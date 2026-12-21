@@ -195,7 +195,7 @@ private:
                                                            objects->database.get());
         // As in the app's main.cpp
         connect(objects->downloads.get(), &Downloads::downloaded, objects->client->details(),
-                &Details::loadBook);
+                &Details::saveDownloaded);
         connect(objects->client->details(), &Details::savedBooksChanged, objects->downloads.get(),
                 &Downloads::entriesChanged);
         objects->browser = std::make_unique<Browser>();

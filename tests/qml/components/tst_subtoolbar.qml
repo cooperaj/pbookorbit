@@ -87,6 +87,14 @@ UiTestCase {
         verify(find("sortButton").visible, "the sort button")
     }
 
+    // A list in a fixed order has none to choose
+    function test_noSortButtonWithoutSorts() {
+        make({}, {sorts: []})
+
+        verify(!find("sortButton").visible)
+        verify(find("filterButton").visible)
+    }
+
     function test_openMenuMarksItsButton() {
         make({sortOpen: true})
 

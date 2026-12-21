@@ -21,12 +21,15 @@ one of the device's built-in apps rather than a port of something else.
 - Ebooks, audiobooks and downloaded only are the same in every view, and kept for next
   time. A search starts with them, and changing them there changes only that search.
 - Pages for each book and author, with links through to everything else by that author
-  or in that series.
+  or in that series. Editions linked in BookOrbit (another library's copy, an audiobook
+  with another narrator) show once in the lists, and a book's page names the edition
+  shown and opens a list of them all, which can be narrowed to one library.
 - Search that updates as you type, and remembers recent searches. Results can be narrowed
   to one library, ebooks, audiobooks or downloaded books, and sorted like the library.
 - Ebooks download to `Books` and open in the reader. Audiobooks go to `Audio Books` and
   play in the Audiobooks app. An audiobook in several files (one per track) downloads
-  whole, into a folder of its own. If a book has both, it's shown once.
+  whole, into a folder of its own. If a book's editions include both, the download
+  offers either.
 - It can find books you already had on the device (from KOReader's BookOrbit plugin, for
   example) and mark them as downloaded.
 - Works with night mode, and uses your BookOrbit accent colour.
@@ -90,6 +93,8 @@ cd pbookorbit
 make setup    # first time only: builds the container image and downloads the SDK
 make run      # build and run in the emulator
 make run-offline   # the same, with no network
+make fake-server   # a fake BookOrbit server, then in another terminal:
+make run-fake      # the app signed in to it
 make arm      # build for the device, into build/pbookorbit/<sdk>/arm/pbookorbit.app
 ```
 

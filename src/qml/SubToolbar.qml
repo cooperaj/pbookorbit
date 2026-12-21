@@ -151,7 +151,8 @@ Item {
         open: bar.sortOpen
         iconIsButton: true
         pressedIcon: icon + "_inv"
-        visible: !bar.onlyOpenTab || open
+        // Not for a list with a fixed order
+        visible: (bar.query === null || bar.query.sorts.length > 0) && (!bar.onlyOpenTab || open)
         onClicked: bar.sortClicked()
         onIconClicked: bar.sortIconClicked()
     }

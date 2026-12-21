@@ -11,12 +11,15 @@ import "format.js" as Format
 // the description is long (see InfoPage).
 //
 // A book with an ebook and an audiobook has an AUDIOBOOK | EBOOK switch under the fields
-// beside the cover. The boxes and details below describe the chosen version: the one on the
-// device at first, else the ebook.
+// beside the cover. It starts on the kind on the device if only one is, else on the row's
+// own (its ebook if it has both). Each kind starts on its starting edition (see
+// Books.startingEdition()), and everything under the header describes that edition. A book
+// with other editions, in any library, has an Edition field under Series naming the one
+// shown, which opens the list of them all, as Series opens the series' books.
 //
 // CHOOSE ACTION at the bottom opens a menu in the middle of the page, as on the system's
-// page, for the chosen version: Download, Open with, Delete, and
-// Open book where there's no Open with (audiobooks).
+// page, for the chosen edition and kind: Download, Open with, Delete, and Open book where
+// there's no Open with (audiobooks).
 //
 // The system's page also has a favourite heart, and Add to Collection in its menu.
 InfoPage {
@@ -24,16 +27,18 @@ InfoPage {
 
     // The book's list entry
     property var book: ({})
-    // GET /books/:id by record id, as they load
-    property var detailsById: ({})
-    // The version described, "ebook" or "audiobook", when the book has both
+    // The version described, "ebook" or "audiobook"
     property string kind: ""
+    // The edition kept on, by book id, after acting on it, or -1 for the kind's starting one
+    property int chosenEdition: -1
 
     readonly property alias menuOpen: actions.visible
 
-    // Same as BookMenu's: field "author" or "series", and the names to match
+    // Same as BookMenu's: field "author" or "series", and the names to match, or
+    // "editions" and the book's id
     signal booksOfChosen(string field, var values)
-    // The menu's actions, for the chosen version. kind is "" if the book has just one.
+    // The menu's actions, for the chosen edition and version. kind is "" if the book has
+    // just one.
     signal openChosen(int bookId, string kind)
     // versions as in DownloadDialog's options
     signal downloadChosen(var book, var versions)
@@ -42,80 +47,105 @@ InfoPage {
     signal openWithChosen(var target, var app)
 
     function show(newBook) {
+        editions.reset()
         book = newBook
-        detailsById = {}
         actions.visible = false
         // The cover draws in the same pass as the rest of the page
         eink.requireHqUpdate()
         scrollToTop()
-        // The version on the device, if just one is
-        kind = Books.kindsOnDevice(book, downloads).join() === "audiobook" ? "audiobook" : "ebook"
+        kind = startingKind()
+        chosenEdition = -1
+        editions.loadEditions()
         loadDetails()
+    }
+
+    // The kind on the device if only one is, else the row's own, its ebook if it has both
+    function startingKind() {
+        const onDevice = Books.kindsOnDevice(book, downloads)
+        if (onDevice.length === 1)
+            return onDevice[0]
+        const own = (book.variants || []).filter(v => v.bookId === book.id).map(v => v.kind)
+        return own.indexOf("audiobook") >= 0 && own.indexOf("ebook") < 0 ? "audiobook" : "ebook"
     }
 
     function choose(newKind) {
         kind = newKind
+        chosenEdition = -1
         loadDetails()
     }
 
-    // The described record's details, unless already loaded
+    function chooseEdition(bookId) {
+        chosenEdition = bookId
+        loadDetails()
+    }
+
+    // The described edition's details, once its place among the editions is known, so an
+    // edition that isn't the kind's first isn't asked for on the way
     function loadDetails() {
-        if (record.id !== undefined && detailsById[record.id] === undefined)
-            bookOrbit.details.loadBook(record.id)
+        if (editions.ready || page.book.editionIds === undefined || page.book.editionIds.length <= 1
+                || downloads.isOnDevice(editionId))
+            editions.load(editionId)
     }
 
-    Connections {
-        target: bookOrbit.details
-        function onBookDetails(bookId, newDetails) {
-            if (page.records.every(r => r.id !== bookId))
-                return
-            const loaded = Object.assign({}, page.detailsById)
-            loaded[bookId] = newDetails
-            page.detailsById = loaded
-        }
+    BookEditions {
+        id: editions
+        book: page.book
+        // Once editionId has caught up with the editions
+        onReadyChanged: Qt.callLater(page.loadDetails)
     }
 
-    // Its own record plus any separately stored version (e.g. an audiobook)
-    readonly property var records: Books.records(book)
-    // Whether there's an ebook and an audiobook to switch between
+    // Whether the work has an ebook and an audiobook to switch between
     readonly property bool hasKinds: {
         const kinds = (book.variants || []).map(v => v.kind)
         return kinds.indexOf("ebook") >= 0 && kinds.indexOf("audiobook") >= 0
     }
-    // The chosen version, as in DownloadDialog's options, or null if the book has no file
-    readonly property var version: {
-        const versions = book.variants || []
-        return (hasKinds ? versions.find(v => v.kind === kind) : versions[0]) || null
+    // The edition described: the one chosen, else the kind's starting one, else until the
+    // editions are known one on the device, else the version's record
+    readonly property int editionId: {
+        if (chosenEdition >= 0)
+            return chosenEdition
+        if (downloads.revision < 0)
+            return book.id ?? -1
+        const starting = editions.startingEdition(kind)
+        if (starting !== undefined)
+            return starting.bookId
+        const onDevice = (book.editionIds || []).find(id => downloads.kindsOnDevice(id).indexOf(kind) >= 0)
+        if (onDevice !== undefined)
+            return onDevice
+        const variant = (book.variants || []).find(v => v.kind === kind)
+        return variant ? variant.bookId : book.id ?? -1
     }
-    // The record described: the chosen version's, which may be the book's own
-    readonly property var record: hasKinds && version !== null ? version.book : book
-    // GET /books/:id for the record, once loaded
-    readonly property var details: detailsById[record.id] || ({})
+    onEditionIdChanged: loadDetails()
+    // The edition as a list row, or null until its details arrive
+    readonly property var entry: editions.entry(editionId)
+    // The record described: the edition's, or the book's until the edition's arrives
+    readonly property var record: entry || book
+    // The chosen version, as in DownloadDialog's options, or null if it has no file or it
+    // isn't known yet
+    readonly property var version: editions.version(editionId, kind)
+                                   || (!hasKinds && editionId === book.id ? Books.versions(book, downloads).find(v => v.fileId !== undefined) || null : null)
+    // GET /books/:id for the edition, once loaded
+    readonly property var details: editions.detailsById[editionId] || ({})
+    // The edition alone, as a book of its own record only, for Open with and Delete
+    readonly property var editionBook: Object.assign({}, record, {
+        id: editionId, editionIds: [editionId],
+        variants: (record.variants || []).filter(v => v.bookId === editionId && v.fileId !== undefined)
+    })
     readonly property bool versionOnDevice: downloads.revision >= 0 && version !== null
                                             && Books.versionOnDevice(version, downloads)
     // What Open with opens (see Books.openWithTarget), for the chosen version
     readonly property var openWithTarget: version === null || downloads.revision < 0 ? null
-                                          : Books.openWithTarget(book, downloads, hasKinds ? kind : "")
-    // One file per format, each record's primary first (see bookOrbit.formatFiles()). Only
-    // the chosen version's when there's a choice.
-    readonly property var files: {
-        const files = []
-        for (const record of records) {
-            for (const file of bookOrbit.formatFiles(record)) {
-                if ((!hasKinds || file.kind === kind) && files.every(f => f.format !== file.format))
-                    files.push(file)
-            }
-        }
-        return files
-    }
+                                          : Books.openWithTarget(editionBook, downloads, hasKinds ? kind : "")
+    // One file per format, its primary first (see bookOrbit.formatFiles()). Only the chosen
+    // version's when there's a choice.
+    readonly property var files: entry === null ? []
+                                 : bookOrbit.formatFiles(entry).filter(f => !hasKinds || f.kind === kind)
     // Files on the device, shown as the system shows them: "Internal
     // memory/Books/Dune.epub"
     readonly property var devicePaths: {
         if (downloads.revision < 0)
             return []
-        let paths = []
-        for (const record of records)
-            paths = paths.concat(downloads.pathsOnDevice(record.id))
+        let paths = downloads.pathsOnDevice(editionId)
         // Only the chosen version's, when there's a choice
         if (hasKinds)
             paths = paths.filter(path => downloads.kindOf(path.split(".").pop()) === kind)
@@ -135,7 +165,7 @@ InfoPage {
             id: cover
             width: Units.dp(197)
             height: Units.dp(297)
-            book: page.book
+            book: page.record
             placeholder: "book_card_dummy_cover_land"
             asynchronous: false
         }
@@ -148,25 +178,37 @@ InfoPage {
             // Label and value, plus the field and names for links
             Repeater {
                 model: [
-                    [qsTr("Title", "@Title"), page.book.title || ""],
-                    [(page.book.authors || []).length > 1 ? qsTr("Authors", "@Authors") : qsTr("Author", "@Author"),
-                     (page.book.authors || []).join(", "),
-                     "author", page.book.authors || []],
-                    [qsTr("Series", "@Series"), page.book.seriesText || "",
-                     "series", page.book.seriesName ? [page.book.seriesName] : []],
-                    [page.devicePaths.length > 1 ? qsTr("Files", "@Files") : qsTr("File name", "@FileName"),
-                     page.devicePaths.join("\n")],
+                    [qsTr("Title", "@Title"), page.record.title || ""],
+                    [(page.record.authors || []).length > 1 ? qsTr("Authors", "@Authors") : qsTr("Author", "@Author"),
+                     (page.record.authors || []).join(", "),
+                     "author", page.record.authors || []],
+                    [qsTr("Series", "@Series"), page.record.seriesText || "",
+                     "series", page.record.seriesName ? [page.record.seriesName] : []],
                 ]
                 InfoField {
                     required property var modelData
                     required property int index
-                    objectName: ["titleField", "authorField", "seriesField", "fileField"][index]
+                    objectName: ["titleField", "authorField", "seriesField"][index]
                     width: fields.width
                     label: modelData[0]
                     value: modelData[1]
                     tappable: modelData.length > 2 && modelData[3].length > 0
                     onClicked: page.booksOfChosen(modelData[2], modelData[3])
                 }
+            }
+            InfoField {
+                objectName: "editionField"
+                width: fields.width
+                label: qsTr("Edition")
+                value: editions.label(page.editionId)
+                tappable: true
+                onClicked: page.booksOfChosen("editions", [String(page.book.id)])
+            }
+            InfoField {
+                objectName: "fileField"
+                width: fields.width
+                label: page.devicePaths.length > 1 ? qsTr("Files", "@Files") : qsTr("File name", "@FileName")
+                value: page.devicePaths.join("\n")
             }
         }
 
@@ -354,6 +396,7 @@ InfoPage {
                     text: qsTr("Open book", "@OpenBook")
                     onClicked: {
                         actions.visible = false
+                        page.chosenEdition = page.editionId
                         page.openChosen(page.version.bookId, page.hasKinds ? page.kind : "")
                     }
                 }
@@ -364,6 +407,7 @@ InfoPage {
                     text: qsTr("Download", "@Download")
                     onClicked: {
                         actions.visible = false
+                        page.chosenEdition = page.editionId
                         page.downloadChosen(page.version.book, [page.version])
                     }
                 }
@@ -396,7 +440,8 @@ InfoPage {
                     text: qsTr("Delete", "@Delete")
                     onClicked: {
                         actions.visible = false
-                        page.deleteChosen(page.book, page.hasKinds ? page.kind : "")
+                        page.chosenEdition = page.editionId
+                        page.deleteChosen(page.editionBook, page.hasKinds ? page.kind : "")
                     }
                 }
             }

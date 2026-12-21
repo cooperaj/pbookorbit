@@ -4,8 +4,8 @@
 
 // The user's collections: {id, name, bookCount, covers (the last two added books with
 // covers), authors (by surname), formats}. All but the name come from looking up a
-// collection's books, a collection to a request; bookCount then counts a separate ebook and
-// audiobook record as one book.
+// collection's books, a collection to a request; bookCount then counts linked editions as
+// one book, as the server's workCount does before then.
 class CollectionList : public GroupList
 {
     Q_OBJECT
@@ -30,9 +30,9 @@ private:
 };
 
 // The series: {id, name, bookCount, covers (first two books), authors, formats,
-// lastAddedAt, readProgress (0 to 1)}. Formats, cover versions and a bookCount that
-// counts an ebook/audiobook pair once come from looking up a series' books, a few series to
-// a request.
+// lastAddedAt, readProgress (0 to 1)}. bookCount counts linked editions once (the server's
+// workCount, then the lookup's). Formats and cover versions come from looking up a series'
+// books, a few series to a request.
 class SeriesList : public GroupList
 {
     Q_OBJECT

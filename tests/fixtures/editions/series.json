@@ -1,0 +1,47 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "Dune",
+      "bookCount": 6,
+      "workCount": 1,
+      "readCount": 0,
+      "authors": [
+        "Frank Herbert"
+      ],
+      "coverBookIds": [
+        1
+      ],
+      "lastAddedAt": "2026-01-03 10:00:00+00"
+    },
+    {
+      "id": 2,
+      "name": "Dungeon Crawler Carl",
+      "bookCount": 2,
+      "workCount": 1,
+      "readCount": 0,
+      "authors": [
+        "Matt Dinniman"
+      ],
+      "coverBookIds": [
+        20
+      ],
+      "lastAddedAt": "2026-01-03 10:00:00+00"
+    },
+    {
+      "id": 3,
+      "name": "Hyperion Cantos",
+      "bookCount": 1,
+      "workCount": 1,
+      "readCount": 0,
+      "authors": [
+        "Dan Simmons"
+      ],
+      "coverBookIds": [
+        50
+      ],
+      "lastAddedAt": "2026-01-03 10:00:00+00"
+    }
+  ],
+  "total": 3
+}

@@ -1,0 +1,164 @@
+{
+  "id": 43,
+  "libraryId": 1,
+  "title": "Der Wüstenplanet",
+  "authors": [
+    "Frank Herbert"
+  ],
+  "seriesName": "Dune",
+  "seriesIndex": 1,
+  "hasCover": true,
+  "coverSource": "embedded",
+  "addedAt": "2026-01-03T10:00:00.000Z",
+  "publishedDate": "1967-08-01",
+  "pageCount": 412,
+  "language": "de",
+  "publisher": "Heyne",
+  "genres": [
+    "Science Fiction"
+  ],
+  "description": "<p>Der Wüstenplanet.</p>",
+  "files": [
+    {
+      "id": 431,
+      "format": "epub",
+      "role": "primary",
+      "sizeBytes": 1950000,
+      "filename": "Der Wüstenplanet - Frank Herbert.epub"
+    }
+  ],
+  "linkGroupId": 7,
+  "linkIsLead": false,
+  "linkedBooks": [
+    {
+      "bookId": 1,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "epub"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Chilton Books",
+      "publishedYear": 1965,
+      "originalPublishedYear": 1965,
+      "narrators": [],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": {
+        "percentage": 30,
+        "finished": false
+      },
+      "lastReadAt": "2026-12-01T20:00:00.000Z"
+    },
+    {
+      "bookId": 40,
+      "libraryId": 2,
+      "libraryName": "Audiobooks",
+      "title": "Dune",
+      "formats": [
+        "m4b"
+      ],
+      "mediaKind": "audiobook",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Macmillan Audio",
+      "publishedYear": 2006,
+      "originalPublishedYear": 1965,
+      "narrators": [
+        "Scott Brick",
+        "Simon Vance"
+      ],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": null,
+      "lastReadAt": null
+    },
+    {
+      "bookId": 41,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "epub"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": true,
+      "editionName": "50th Anniversary",
+      "publisher": "Ace",
+      "publishedYear": 2015,
+      "originalPublishedYear": 1965,
+      "narrators": [],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": null,
+      "lastReadAt": null
+    },
+    {
+      "bookId": 42,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dune",
+      "formats": [
+        "pdf"
+      ],
+      "mediaKind": "ebook",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Ace",
+      "publishedYear": 1990,
+      "originalPublishedYear": 1965,
+      "narrators": [],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": null,
+      "lastReadAt": null
+    },
+    {
+      "bookId": 44,
+      "libraryId": 2,
+      "libraryName": "Audiobooks",
+      "title": "Dune",
+      "formats": [
+        "mp3"
+      ],
+      "mediaKind": "audiobook",
+      "status": "present",
+      "isLead": false,
+      "editionName": "Full Cast",
+      "publisher": "Audio Renaissance",
+      "publishedYear": 2007,
+      "originalPublishedYear": 1965,
+      "narrators": [
+        "Scott Brick",
+        "Simon Vance",
+        "Euan Morton"
+      ],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": null,
+      "lastReadAt": null
+    }
+  ],
+  "linkSelf": {
+    "bookId": 43,
+    "libraryId": 1,
+    "libraryName": "Books",
+    "title": "Der Wüstenplanet",
+    "formats": [
+      "epub"
+    ],
+    "mediaKind": "ebook",
+    "status": "present",
+    "isLead": false,
+    "editionName": null,
+    "publisher": "Heyne",
+    "publishedYear": 1967,
+    "originalPublishedYear": 1965,
+    "narrators": [],
+    "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+    "progress": null,
+    "lastReadAt": null
+  }
+}

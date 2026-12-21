@@ -44,6 +44,14 @@ keeping the groups with matching books and counting only those. Filtering by for
 every group's books looked up, so the spinner stays until then. Downloaded only uses the
 downloaded books in the list's library.
 
+A book's Editions list is a books-of page too, with the field `editions` and the book's
+id. Its rows come from the book's details, not a query: the book itself, and a row for
+each of `linkedBooks` (a downloaded edition's own record if it has one), in BookOrbit's
+order and named by their edition label in place of the series (`BooksOf::showEditions()`).
+It filters them on the device by library, content type and Downloaded only, has no sorts
+(so no sort button) and isn't cached. It starts on the library of the view it was opened
+from.
+
 `BooksOfPage` extends `BookListPage`, and `AuthorSeriesPage` extends `GroupListPage`, each
 adding a title and model.
 

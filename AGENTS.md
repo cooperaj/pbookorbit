@@ -15,8 +15,8 @@ on the device, read NOTES.md. The answer is possibly there.
 ## Build and run
 
 - Use the Makefile for all builds. The Makefile uses the kit in `kit/`, which is a git
-  submodule. The targets are `setup`, `run`, `run-offline`, `arm`, `test`,
-  `translations` and `icons`.
+  submodule. The targets are `setup`, `run`, `run-offline`, `fake-server`, `run-fake`,
+  `arm`, `test`, `drive`, `translations` and `icons`.
 - The kit runs the SDK in a podman or docker container.
 - The kit gets the SDKs and the emulator system folder only from the file `sdks.conf` in
   `PB_HOME`. Do not put SDK or firmware download URLs in this repository or in the kit.
@@ -213,6 +213,14 @@ are in [docs/TESTS.md](docs/TESTS.md). The test helpers are in
   the refresh token and each emulator signs the other out.
 - Before somebody examines a change to the app, run it in the emulator. Take screenshots
   of the changed screens before and after the change.
+- To use the app without a BookOrbit server, run `make fake-server` in one terminal and
+  `make run-fake` in a different terminal. The app signs in to the fake server
+  automatically. For more information, read [docs/TESTS.md](docs/TESTS.md).
+  - The fake server gives only the responses in its routes file. Other requests get
+    404.
+  - When you need data that the BookOrbit server of the person does not have, add
+    routes and fixtures for that data only. Do not make a full copy of the BookOrbit
+    API in the fake server.
 - The emulator cannot show these items:
   - E-ink waveforms
   - Real touch gestures

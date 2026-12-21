@@ -139,4 +139,8 @@ UiTestCase {
 
         compare(Books.openWithTarget({id: 9, variants: [version]}, downloads), null)
     }
+
+    function test_recordIdsIncludeTheRowsEditions() {
+        compare(Books.recordIds({id: 1, variants: [ebook], editionIds: [1, 41]}), [2, 1, 41])
+    }
 }

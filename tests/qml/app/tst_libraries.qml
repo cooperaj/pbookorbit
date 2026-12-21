@@ -508,23 +508,4 @@ AppTestCase {
 
         verify(!find("filterButton", find("collectionsPage")).visible)
     }
-
-    // A collection's books may be in any library, so their other versions are looked for in
-    // every one, whichever the book list shows
-    function test_collectionBooksOtherVersionsFromEveryLibrary() {
-        openOn(2)
-        bookRow("Dune Messiah")
-        fakeServer.respond("GET", "/api/v1/collections", 200, "collections/list.json")
-        fakeServer.respond("POST", "/api/v1/collections/2/books/query", 200, "collections/2-books.json")
-        fakeServer.respond("POST", "/api/v1/collections/2/books/jump-buckets", 200,
-                           "collections/2-jump-buckets.json")
-        tap("CollectionsTab")
-        const before = asked(audiobooks).length
-
-        mouseClick(groupRow("collectionsPage", "Classics"))
-
-        tryVerify(() => asked(everyLibrary).some(r => r.body.filter && !r.body.q), 5000,
-                  "every library asked for their other versions")
-        compare(asked(audiobooks).length, before, "not the book list's library")
-    }
 }

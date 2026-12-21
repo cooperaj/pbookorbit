@@ -50,10 +50,6 @@ protected:
     void setPaths() override;
     QVariantList localBooks() const override;
     bool sectioned() const override { return false; }
-    bool checksPairs() const override { return true; }
-    void hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                         const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                         const QVariantList &books, std::function<void(const QVariantList &)> then) override;
 
 private:
     // The local books matching the text
@@ -63,7 +59,7 @@ private:
     int m_libraryId = -1;
 };
 
-// The books of some authors, a series or a collection
+// The books of some authors, a series or a collection, or a book's editions
 class BooksOf : public PagedBookList
 {
     Q_OBJECT
@@ -77,21 +73,28 @@ public:
     // be in any. Sorting and filtering work as in LibraryBooks::setQuery(), plus
     // "seriesIndex" (series order, with a section per number) and, for collections,
     // "collectionOrder" (order added). Existing rows stay until the new ones arrive.
+    //
+    // Field "editions" lists a book's editions (values is its id), as Book info shows them:
+    // from its latest details, with no request, in BookOrbit's order whatever the sort. Those
+    // in libraryId (online), in the formats, and with localOnly only those on the device.
+    // Each is the edition alone, with its label as its series text.
     Q_INVOKABLE void show(const QString &field, const QStringList &values, const QString &sortField,
                           bool descending, const QStringList &formats = {}, bool localOnly = false,
                           int libraryId = -1);
+
+    // Lists the editions again, for an editions list
+    void setLocalBooks(const QVariantList &books) override;
 
 protected:
     void setPaths() override;
     QVariantList localBooks() const override;
     QString sortKey(const QVariantMap &book, const QString &field) const override;
-    bool checksPairs() const override;
-    void hideListedPairs(const QVariantList &merged, const QVariantList &rows,
-                         const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                         const QVariantList &books, std::function<void(const QVariantList &)> then) override;
     void cacheSaved() override;
 
 private:
+    // Lists the book's editions (see show())
+    void showEditions();
+
     QString m_field;
     QStringList m_values;
     int m_libraryId = -1;

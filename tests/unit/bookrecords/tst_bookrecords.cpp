@@ -4,6 +4,25 @@
 
 using namespace bookrecords;
 
+// A linked book's own summary, with another edition so it has editions at all
+static QVariantMap withOther(const QVariantMap &self)
+{
+    QVariantMap edition{{"bookId", 1}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}}};
+    for (auto it = self.cbegin(); it != self.cend(); ++it)
+        edition.insert(it.key(), it.value());
+    return {{"id", 1}, {"linkSelf", edition},
+            {"linkedBooks", QVariantList{QVariantMap{{"bookId", 2}, {"libraryName", "Books"},
+                                                     {"formats", QStringList{"epub"}}, {"editionName", "Other"}}}}};
+}
+
+static QStringList labels(const QVariantList &editions)
+{
+    QStringList labels;
+    for (const QVariant &edition : editions)
+        labels.append(edition.toMap().value("label").toString());
+    return labels;
+}
+
 // Book records as the server lists them, with only the fields under test
 class TestBookRecords : public QObject
 {
@@ -28,42 +47,6 @@ class TestBookRecords : public QObject
     }
 
 private slots:
-    // Records spell titles and names differently, but are still the same book
-    void sameBookDespitePunctuation_data()
-    {
-        QTest::addColumn<QString>("title");
-        QTest::addColumn<QString>("author");
-        QTest::addColumn<bool>("same");
-        QTest::newRow("curly apostrophe") << "Carl’s Doomsday Scenario" << "Matt Dinniman" << true;
-        QTest::newRow("spaced initials") << "Carl's Doomsday Scenario" << "Matt  Dinniman" << true;
-        QTest::newRow("other title") << "The Dungeon Anarchist's Cookbook" << "Matt Dinniman" << false;
-        QTest::newRow("other author") << "Carl's Doomsday Scenario" << "Someone Else" << false;
-    }
-    void sameBookDespitePunctuation()
-    {
-        QFETCH(QString, title);
-        QFETCH(QString, author);
-        QFETCH(bool, same);
-        const QVariantMap book = record(1, "Carl's Doomsday Scenario", "Matt Dinniman", {});
-        QCOMPARE(companionKey(record(2, title, author, {})) == companionKey(book), same);
-    }
-
-    // The server is asked for every title word and the author's longest name
-    void companionsAreSearchedByTitleWordsAndAuthor()
-    {
-        const QJsonObject filter = companionsFilter({record(1, "Carl’s Doomsday", "S.A. Corey", {})});
-
-        const QJsonObject match = filter.value("rules").toArray().first().toObject();
-        QCOMPARE(filter.value("join").toString(), QString("OR"));
-        QCOMPARE(match.value("join").toString(), QString("AND"));
-        QStringList values;
-        for (const QJsonValue &rule : match.value("rules").toArray()) {
-            const QJsonValue value = rule.toObject().value("value");
-            values.append(value.isArray() ? value.toArray().first().toString() : value.toString());
-        }
-        QCOMPARE(values, (QStringList{"Carl", "s", "Doomsday", "Corey"}));
-    }
-
     // Only the book's own files count, the main format first
     void bookFilesSkipCoversAndPutThePrimaryFirst()
     {
@@ -118,48 +101,124 @@ private slots:
         QCOMPARE(formatFiles(book).first().toMap().value("sizeBytes").toLongLong(), qint64(6000));
     }
 
-    // An audiobook record merged with its ebook reads like the ebook, and hides when asked
-    void audiobookMergedWithItsEbook_data()
+    // Linked editions are one work, whatever their titles; other books are their own
+    void workIsTheLinkGroupElseTheBook()
     {
-        QTest::addColumn<bool>("hideAudio");
-        QTest::newRow("shown") << false;
-        QTest::newRow("hidden") << true;
-    }
-    void audiobookMergedWithItsEbook()
-    {
-        QFETCH(bool, hideAudio);
-        QVariantMap audio = row(record(1, "T", "A", {file(1, "m4b", "primary")}));
-        const QVariantMap ebook = record(2, "T", "A", {file(2, "epub", "primary")});
+        QVariantMap linked = record(1, "Dune", "Frank Herbert", {});
+        linked.insert("linked", QVariantMap{{"groupId", 7}});
 
-        addCompanions(audio, {ebook}, hideAudio);
-
-        QCOMPARE(kinds(audio.value("variants").toList()), (QStringList{"ebook", "audiobook"}));
-        QCOMPARE(audio.value("formats").toStringList(), (QStringList{"epub", "m4b"}));
-        QCOMPARE(audio.value("hidden").toBool(), hideAudio);
+        QCOMPARE(workKey(linked), QString("link:7"));
+        QCOMPARE(workKey(record(2, "Dune", "Frank Herbert", {})), QString("book:2"));
     }
 
-    // An ebook row is never hidden for its audiobook
-    void ebookStaysShown()
+    // Linked editions count once where the server says how many works there are
+    void groupsCountWorks()
     {
-        QVariantMap ebook = row(record(2, "T", "A", {file(2, "epub", "primary")}));
-
-        addCompanions(ebook, {record(1, "T", "A", {file(1, "m4b", "primary")})}, true);
-
-        QVERIFY(!ebook.value("hidden").toBool());
+        QCOMPARE(workCount({{"bookCount", 6}, {"workCount", 1}}), 1);
+        QCOMPARE(workCount({{"bookCount", 6}}), 6);
     }
 
-    // An audiobook hides only when its ebook is among the listed ids
-    void pairsHideOnlyWhenTheEbookIsListed()
+    // A row shows its linked editions' formats, and the kinds only they have as versions to
+    // look up, from the list's library only unless it lists every library
+    void rowHasLinkedEditions_data()
     {
-        const QVariantMap ebook = record(2, "T", "A", {file(2, "epub", "primary")});
-        const QVariantList rows{row(record(1, "T", "A", {file(1, "m4b", "primary")}))};
-        QVariantList merged = rows;
+        QTest::addColumn<int>("libraryId");
+        QTest::addColumn<QStringList>("formats");
+        QTest::addColumn<QVariantList>("audiobookIds");
+        QTest::addColumn<QVariantList>("editionIds");
+        QTest::newRow("its library") << 1 << QStringList{"epub", "pdf", "m4b"} << QVariantList{21}
+                                     << QVariantList{1, 21, 42};
+        QTest::newRow("every library") << -1 << QStringList{"epub", "pdf", "m4b", "mp3"} << QVariantList{21, 40}
+                                       << QVariantList{1, 21, 40, 42};
+    }
+    void rowHasLinkedEditions()
+    {
+        QFETCH(int, libraryId);
+        QFETCH(QStringList, formats);
+        QFETCH(QVariantList, audiobookIds);
+        QFETCH(QVariantList, editionIds);
+        QVariantMap book = record(1, "T", "A", {file(11, "epub", "primary")});
+        const auto edition = [](int id, int library, const QStringList &formats) {
+            return QVariantMap{{"bookId", id}, {"libraryId", library}, {"formats", formats}};
+        };
+        book.insert("linked", QVariantMap{{"groupId", 7}, {"books", QVariantList{
+            edition(21, 1, {"m4b"}), edition(40, 2, {"mp3"}), edition(42, 1, {"pdf"}),
+        }}});
 
-        hideListedPairs(merged, rows, {{0, {ebook}}}, {3});
-        QVERIFY(!merged.first().toMap().value("hidden").toBool());
+        const QVariantMap shown = row(book, {}, libraryId);
 
-        hideListedPairs(merged, rows, {{0, {ebook}}}, {2});
-        QVERIFY(merged.first().toMap().value("hidden").toBool());
+        QCOMPARE(shown.value("formats").toStringList(), formats);
+        QCOMPARE(shown.value("editionIds").toList(), editionIds);
+        QCOMPARE(shown.value("editionsLibraryId").toInt(), libraryId);
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
+        QCOMPARE(variants.first().toMap().value("fileId").toInt(), 11);
+        const QVariantMap audiobook = variants.last().toMap();
+        QCOMPARE(audiobook.value("editionIds").toList(), audiobookIds);
+        QCOMPARE(audiobook.value("bookId"), audiobookIds.first());
+        QCOMPARE(audiobook.value("format").toString(), QString("m4b"));
+        QVERIFY(!audiobook.contains("fileId"));
+    }
+
+    // An edition opened from its details keeps its link, so its download saves its work
+    // An edition the Editions list has no record of: itself alone, with the work's authors,
+    // and its files to look up
+    void editionRowIsTheEditionAlone()
+    {
+        const QVariantMap edition{{"bookId", 42}, {"libraryId", 1}, {"title", QVariant()},
+                                  {"formats", QStringList{"m4b", "pdf"}}, {"coverUpdatedAt", "2026-01-03T10:00:00.000Z"},
+                                  {"progress", QVariantMap{{"percentage", 30}, {"finished", false}}}};
+        const QVariantMap details{{"id", 1}, {"title", "Dune"},
+                                  {"authors", QVariantList{QVariantMap{{"name", "Frank Herbert"}}}}};
+
+        const QVariantMap shown = editionRow(edition, details, 1);
+
+        QCOMPARE(shown.value("id").toInt(), 42);
+        QCOMPARE(shown.value("title").toString(), QString("Dune"));
+        QCOMPARE(shown.value("authors").toStringList(), QStringList{"Frank Herbert"});
+        QCOMPARE(shown.value("coverVersion").toString(), QString("2026-01-03T10:00:00.000Z"));
+        QCOMPARE(shown.value("statusText").toString(), QString("30% read"));
+        QCOMPARE(shown.value("formats").toStringList(), (QStringList{"pdf", "m4b"}));
+        QCOMPARE(shown.value("editionIds").toList(), QVariantList{42});
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(variants.size(), 2);
+        for (const QVariant &variant : variants) {
+            QCOMPARE(variant.toMap().value("editionIds").toList(), QVariantList{42});
+            QVERIFY(!variant.toMap().contains("fileId"));
+        }
+    }
+
+    void entryFromDetailsKeepsItsLink()
+    {
+        const QVariantMap details{{"id", 41}, {"title", "Dune"}, {"linkGroupId", 7}, {"linkedBooks", QVariantList{
+            QVariantMap{{"bookId", 1}, {"libraryId", 1}, {"formats", QStringList{"epub"}}, {"mediaKind", "ebook"},
+                        {"editionName", QVariant()}},
+        }}};
+
+        const QVariantMap linked = entryFromDetails(details).value("linked").toMap();
+
+        QCOMPARE(linked.value("groupId").toInt(), 7);
+        QCOMPARE(linked.value("memberCount").toInt(), 2);
+        QCOMPARE(linked.value("books").toList().first().toMap().keys(),
+                 (QStringList{"bookId", "formats", "libraryId", "mediaKind"}));
+        QVERIFY(!entryFromDetails({{"id", 2}, {"title", "Hyperion"}}).contains("linked"));
+    }
+
+    // A downloaded edition's version replaces the one still to be looked up
+    void editionOnTheDeviceFillsInItsVersion()
+    {
+        QVariantMap book = record(1, "T", "A", {file(11, "epub", "primary")});
+        book.insert("linked", QVariantMap{{"groupId", 7}, {"books", QVariantList{
+            QVariantMap{{"bookId", 21}, {"libraryId", 1}, {"formats", QStringList{"m4b"}}},
+        }}});
+        QVariantMap shown = row(book);
+
+        addEditions(shown, {record(21, "T", "A", {file(211, "m4b", "primary")})});
+
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
+        QCOMPARE(variants.last().toMap().value("fileId").toInt(), 211);
+        QCOMPARE(shown.value("formats").toStringList(), (QStringList{"epub", "m4b"}));
     }
 
     // The third line of a book's row
@@ -178,6 +237,101 @@ private slots:
         QTest::newRow("on hold") << "on_hold" << 40.0 << "On hold";
         QTest::newRow("abandoned") << "abandoned" << 0.0 << "Abandoned";
     }
+    void editionLabels_data()
+    {
+        QTest::addColumn<QVariantMap>("edition");
+        QTest::addColumn<QString>("label");
+        QTest::newRow("its edition name") << QVariantMap{{"editionName", " 50th Anniversary "}, {"publisher", "Ace"},
+                                                         {"publishedYear", 2015}} << "50th Anniversary";
+        QTest::newRow("an audiobook's narrator") << QVariantMap{{"formats", QStringList{"m4b"}},
+                                                                {"narrators", QStringList{" ", "Scott Brick"}}}
+                                                 << "Scott Brick";
+        QTest::newRow("not an ebook's narrator") << QVariantMap{{"narrators", QStringList{"Scott Brick"}},
+                                                                {"publisher", "Ace"}, {"publishedYear", 1990}}
+                                                 << "Ace · 1990";
+        QTest::newRow("its publisher") << QVariantMap{{"publisher", "Ace"}, {"publishedYear", QVariant()}} << "Ace";
+        QTest::newRow("its year") << QVariantMap{{"publishedYear", 1990}} << "1990";
+        QTest::newRow("its library") << QVariantMap{} << "Books";
+    }
+
+    void editionLabels()
+    {
+        QFETCH(QVariantMap, edition);
+        QFETCH(QString, label);
+
+        const QVariantList all = bookrecords::editions(withOther(edition));
+
+        const auto own = std::find_if(all.cbegin(), all.cend(), [](const QVariant &e) {
+            return e.toMap().value("bookId").toInt() == 1;
+        });
+        QCOMPARE(own->toMap().value("label").toString(), label);
+    }
+
+    // Two that would read the same get their library
+    void sameLabelsGetTheirLibrary()
+    {
+        const QVariantMap details{
+            {"linkSelf", QVariantMap{{"bookId", 1}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}},
+                                     {"publisher", "Ace"}, {"publishedYear", 1990}}},
+            {"linkedBooks", QVariantList{QVariantMap{{"bookId", 2}, {"libraryName", "Imports"}, {"formats", QStringList{"pdf"}},
+                                                     {"publisher", "ace"}, {"publishedYear", 1990}}}},
+        };
+
+        QCOMPARE(labels(bookrecords::editions(details)), (QStringList{"Ace · 1990 · Books", "ace · 1990 · Imports"}));
+    }
+
+    // The lead, then those read (the latest first), then finished, then ebooks before
+    // audiobooks, newest first, those without a year last, then by id
+    void editionsInBookOrbitsOrder()
+    {
+        const auto edition = [](int id, const QVariantMap &fields) {
+            QVariantMap e{{"bookId", id}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}},
+                          {"editionName", QString::number(id)}};
+            for (auto it = fields.cbegin(); it != fields.cend(); ++it)
+                e.insert(it.key(), it.value());
+            return QVariant(e);
+        };
+        const QVariantMap details{
+            {"linkSelf", edition(1, {{"publishedYear", 2000}})},
+            {"linkedBooks", QVariantList{
+                edition(2, {{"formats", QStringList{"m4b"}}, {"publishedYear", 2010}}),
+                edition(3, {{"isLead", true}}),
+                edition(4, {{"lastReadAt", "2026-01-01T10:00:00.000Z"}}),
+                edition(5, {{"lastReadAt", "2026-06-01T10:00:00.000Z"}}),
+                edition(6, {{"progress", QVariantMap{{"percentage", 100}, {"finished", true}}}}),
+                edition(7, {{"publishedYear", QVariant()}}),
+                edition(8, {{"publishedYear", 2020}}),
+                edition(9, {{"publishedYear", 2020}}),
+            }},
+        };
+
+        QCOMPARE(labels(bookrecords::editions(details)), (QStringList{"3", "5", "4", "6", "8", "9", "1", "7", "2"}));
+    }
+
+    // Without linkSelf, the book's own edition comes from its details
+    void editionsWithoutLinkSelf()
+    {
+        const QVariantMap details{
+            {"id", 1}, {"title", "Dune"}, {"publisher", "Chilton Books"}, {"publishedDate", "1965-08-01"},
+            {"files", QVariantList{QVariantMap{{"id", 11}, {"format", "EPUB"}, {"role", "primary"}}}},
+            {"linkedBooks", QVariantList{
+                QVariantMap{{"bookId", 41}, {"isLead", true}, {"editionName", "50th Anniversary"}, {"formats", QStringList{"epub"}}},
+                QVariantMap{{"bookId", 40}, {"publisher", "Macmillan Audio"}, {"narrators", QStringList{"Scott Brick"}},
+                            {"formats", QStringList{"m4b"}}},
+            }},
+        };
+
+        QStringList shown;
+        for (const QVariant &value : bookrecords::editions(details)) {
+            const QVariantMap edition = value.toMap();
+            shown.append(edition.value("bookId").toString() + " " + edition.value("label").toString() + " "
+                         + edition.value("kinds").toStringList().join(","));
+        }
+
+        QCOMPARE(shown, (QStringList{"41 50th Anniversary ebook", "1 Chilton Books · 1965 ebook", "40 Scott Brick audiobook"}));
+        QVERIFY(bookrecords::editions({{"id", 2}, {"linkedBooks", QVariantList()}}).isEmpty());
+    }
+
     void statusAndSeries()
     {
         QFETCH(QString, status);

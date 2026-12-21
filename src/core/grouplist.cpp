@@ -268,7 +268,7 @@ QList<QVariantMap> GroupList::filtered(const QList<QVariantMap> &rows) const
                 wanted = wanted || m_formats.contains(format);
             if (!wanted)
                 continue;
-            const QString key = companionKey(book);
+            const QString key = workKey(book);
             for (const QString &group : groupsOf(book)) {
                 // Rows built offline show what's downloaded, as showLocal() does
                 addNew(downloaded[group][key], m_local ? book.value("downloadedFormats").toStringList()
@@ -567,7 +567,7 @@ GroupList::FoundBooks GroupList::FoundBooks::in(const QVariantMap &row)
 
 void GroupList::FoundBooks::add(const QVariantMap &book, bool withSeries)
 {
-    const QString key = companionKey(book);
+    const QString key = workKey(book);
     addNew(formatsOf[key], ownFormats(book));
     addNew(formats, ownFormats(book));
     if (withSeries)

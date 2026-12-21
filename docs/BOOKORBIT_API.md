@@ -56,10 +56,14 @@ On a 401 the client refreshes and retries the request once.
     chapter or issue belongs to. The server's `seriesIndex` sort orders by these, with
     specials (no unit or number) last. Units and runs arrived in 3.11.
   - Books can be linked as editions of one work, such as an ebook and its audiobook. A
-    linked book has `linked` (the others in its group); `GET /books/:id` has
-    `linkedBooks`, `linkGroupId` and `linkIsLead`. Lists keep every edition unless the
-    query sets `collapseLinked`. Servers advertise this as the `book-links` feature
-    (3.7), and edition names as `book-editions` (3.10).
+    linked book has `linked`, `{groupId, books, memberCount}`, with `books` the
+    summaries of the others in its group; `GET /books/:id` has `linkedBooks`,
+    `linkGroupId`, `linkIsLead` and `linkSelf` (the book's own summary). Lists keep every
+    edition unless the query sets `collapseLinked`, which every book list in the app does,
+    so a work is one row. Servers advertise this as the `book-links` feature (3.7), and
+    edition names as `book-editions` (3.10). No query rule matches book ids or link
+    groups, so a work's editions can't be listed from the server. The Editions list is
+    built from `linkedBooks`.
 - `POST /books/query` takes the same query across every library the user can see. It has
   no jump buckets, and its title order uses a sort title the items don't include, so
   lists from it sorted by title or author have no A-Z sections.
@@ -77,6 +81,15 @@ On a 401 the client refreshes and retries the request once.
     this sort").
 - `GET /books/:id` returns a single book in full, including each file's `filename` and
   `fileHash`.
+  Servers with linked editions (since November 2026) add `linkedBooks`: the other books
+  linked to it that the user can see, each `{bookId, libraryId, libraryName, title,
+  formats, mediaKind, status, isLead, editionName, publisher, publishedYear, narrators,
+  coverUpdatedAt, progress: {percentage, finished}, lastReadAt}`. A summary has no file
+  ids or sizes, so the app fetches an edition's details before downloading it.
+  `bookrecords::editions()` (`bookOrbit.editions()`) names and orders a work's editions
+  as the web client's `editionLabels()` and `sortEditions()` do. The Edition field on
+  Book info and the Editions list use it, and `bookrecords::editionRow()` makes a list
+  row from a summary.
 - `GET /books/:id/thumbnail` returns the cover.
 - `GET /books/files/:fileId/download` downloads a file.
 
@@ -96,8 +109,8 @@ On a 401 the client refreshes and retries the request once.
   `genres` and `imageUrl`.
 - `GET /series?libraryId=&sort=name&order=asc&page=&size=` lists a library's series, or
   every library's without `libraryId`. Each has `libraryNames` for the libraries it's in
-  and `coverBookIds` for its covers, but no cover versions, formats or ebook and audiobook
-  pairs. The client gets those from the series' books: `POST /books/query` (or the list's
+  and `coverBookIds` for its covers, but no cover versions, formats or linked
+  editions. The client gets those from the series' books: `POST /books/query` (or the list's
   library's) filtered on `series includesAny [names]`.
 - `GET /series?libraryId=&author=<text>` lists series with any author whose name contains
   the text, ignoring case. `author=Martin` matches every Martin, so the client filters to

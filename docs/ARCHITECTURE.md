@@ -14,8 +14,8 @@ the session rather than the whole client.
 
 ![The context properties QML sees, the parts of bookOrbit, and the one path to the server through Session](images/cpp-objects.svg)
 
-Helpers without state are namespaces or plain functions: `bookrecords` (companions,
-variants, format files, sort keys), `formats.h`, `network`, `systemlibrary`, `zip`,
+Helpers without state are namespaces or plain functions: `bookrecords` (linked
+editions, variants, format files, sort keys), `formats.h`, `network`, `systemlibrary`, `zip`,
 `saveFile`, `LauncherFiles`, `einkcolors` and `accents`.
 
 ## Book lists and group lists

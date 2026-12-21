@@ -21,12 +21,37 @@ tried again".
 | `tests/qml/helpers/` | `UiTestCase` and `AppTestCase`, which the QML tests build on |
 | `tests/support/` | `FakeServer`, `FakeInkview` and `FakeKeyboard` |
 | `tests/fixtures/` | The JSON and files the fake server replies with |
+| `tests/fixtures/editions/` | Books with linked editions, written by its `make.py`, with `routes.json` for `fakeServer.respondFrom()` |
+| `tests/drive/` | The fake server as a program, and the drive script for `make drive` |
 | `tests/appcore/` | Everything in `src/sources.pri`, the app without `main.cpp`, as a static library the tests link against |
 
 In a C++ test every private slot is a test, a `<test>_data()` slot makes it data-driven,
 and `QSignalSpy` records signals. QML tests use Qt Quick Test: every `tst_*.qml` under
 `tests/qml/` is picked up, and each `test_*` function in one runs as a test. They import
 the QML straight from `src/qml`.
+
+## Screenshots with a fake server
+
+`make drive` takes screenshots of the app in the emulator against the books in
+`tests/fixtures/editions`, with no BookOrbit server or sign-in. It runs
+`tests/drive/editions.sh` in the kit's container, which builds `fakeserver`, signs a new
+`test.db` in to it, and starts the app for each screen. `DRIVE_ARGS` names the screens, for
+example `make drive DRIVE_ARGS=book-info`; all of them by default.
+
+Everything goes in `tests/drive/out/`: the screenshots, `requests.log` with each request
+the app sent, and the app's own folder. The emulator's log, cover cache and database are
+not touched. After a change to `make.py`, run `python3 tests/fixtures/editions/make.py`.
+
+## Running the app against a fake server
+
+`make fake-server` runs the same `fakeserver` in a container of its own, on the
+network `pbookorbit-fake` under the name `fakeserver`, until Ctrl-C. Each start signs a new
+`/out/fake/test.db` in to it and removes the books downloaded with the last one. `make
+run-fake`, in another terminal, opens the app on that network with that database, so it
+works against the fixtures without a real server. Both build in `build/fake`, so that
+emulator has its own settings, such as the screen size, and its own covers and downloads.
+`ROUTES` picks the server's responses, `editions/routes.json` by default (see
+`tests/drive/fakeserver.sh`). Requests without a response get 404.
 
 ## Adding a test
 

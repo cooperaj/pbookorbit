@@ -1,0 +1,76 @@
+{
+  "id": 20,
+  "libraryId": 1,
+  "title": "Dungeon Crawler Carl",
+  "authors": [
+    "Matt Dinniman"
+  ],
+  "seriesName": "Dungeon Crawler Carl",
+  "seriesIndex": 1,
+  "hasCover": true,
+  "coverSource": "embedded",
+  "addedAt": "2026-01-03T10:00:00.000Z",
+  "publishedDate": "2020-08-01",
+  "pageCount": 412,
+  "language": "en",
+  "publisher": "Ace",
+  "genres": [
+    "Science Fiction"
+  ],
+  "description": "<p>Dungeon Crawler Carl.</p>",
+  "files": [
+    {
+      "id": 201,
+      "format": "epub",
+      "role": "primary",
+      "sizeBytes": 1950000,
+      "filename": "Dungeon Crawler Carl - Matt Dinniman.epub"
+    }
+  ],
+  "linkGroupId": 3,
+  "linkIsLead": true,
+  "linkedBooks": [
+    {
+      "bookId": 21,
+      "libraryId": 1,
+      "libraryName": "Books",
+      "title": "Dungeon Crawler Carl",
+      "formats": [
+        "m4b"
+      ],
+      "mediaKind": "audiobook",
+      "status": "present",
+      "isLead": false,
+      "editionName": null,
+      "publisher": "Soundbooth Theater",
+      "publishedYear": 2020,
+      "originalPublishedYear": 2020,
+      "narrators": [
+        "Jeff Hays"
+      ],
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": null,
+      "lastReadAt": null
+    }
+  ],
+  "linkSelf": {
+    "bookId": 20,
+    "libraryId": 1,
+    "libraryName": "Books",
+    "title": "Dungeon Crawler Carl",
+    "formats": [
+      "epub"
+    ],
+    "mediaKind": "ebook",
+    "status": "present",
+    "isLead": true,
+    "editionName": null,
+    "publisher": "Ace",
+    "publishedYear": 2020,
+    "originalPublishedYear": 2020,
+    "narrators": [],
+    "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+    "progress": null,
+    "lastReadAt": null
+  }
+}

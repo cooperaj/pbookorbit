@@ -11,9 +11,10 @@
 #include <algorithm>
 #include <utility>
 
-FakeServer::FakeServer(QObject *parent) : QObject(parent)
+FakeServer::FakeServer(QObject *parent, quint16 port, const QString &publicHost)
+    : QObject(parent), m_publicHost(publicHost)
 {
-    if (!m_server.listen(QHostAddress::LocalHost))
+    if (!m_server.listen(listenAddress(), port))
         qFatal("FakeServer: can't listen: %s", qPrintable(m_server.errorString()));
     m_port = m_server.serverPort();
     connect(&m_server, &QTcpServer::newConnection, this, [this] {
@@ -26,7 +27,12 @@ FakeServer::FakeServer(QObject *parent) : QObject(parent)
 
 QString FakeServer::url() const
 {
-    return QString("http://127.0.0.1:%1").arg(m_port);
+    return QString("http://%1:%2").arg(m_publicHost.isEmpty() ? "127.0.0.1" : m_publicHost).arg(m_port);
+}
+
+QHostAddress FakeServer::listenAddress() const
+{
+    return m_publicHost.isEmpty() ? QHostAddress::LocalHost : QHostAddress::Any;
 }
 
 void FakeServer::setReachable(bool reachable)
@@ -35,7 +41,7 @@ void FakeServer::setReachable(bool reachable)
         return;
     if (!reachable)
         m_server.close();
-    else if (!m_server.listen(QHostAddress::LocalHost, m_port))
+    else if (!m_server.listen(listenAddress(), m_port))
         qFatal("FakeServer: can't listen again: %s", qPrintable(m_server.errorString()));
     emit reachableChanged();
 }
@@ -67,6 +73,25 @@ void FakeServer::respondFile(const QString &path, const QString &fixture, const 
     response.headers = "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename*=UTF-8''"
                        + QUrl::toPercentEncoding(fileName) + "\r\n";
     m_responses["GET " + path].append(response);
+}
+
+void FakeServer::respondFrom(const QString &routes)
+{
+    QJsonParseError error;
+    const QJsonDocument doc = QJsonDocument::fromJson(fixtureBytes(routes), &error);
+    if (!doc.isArray())
+        qFatal("FakeServer: %s isn't a list of routes: %s", qPrintable(routes), qPrintable(error.errorString()));
+
+    for (const QJsonValue &value : doc.array()) {
+        const QJsonObject route = value.toObject();
+        const QString path = route.value("path").toString();
+        const QString fixture = route.value("fixture").toString();
+        if (route.contains("fileName"))
+            respondFile(path, fixture, route.value("fileName").toString());
+        else
+            respond(route.value("method").toString(), path, route.value("status").toInt(200), fixture,
+                    route.value("match").toVariant());
+    }
 }
 
 QByteArray FakeServer::fixtureBytes(const QString &fixture)

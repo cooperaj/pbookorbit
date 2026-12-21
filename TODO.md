@@ -44,8 +44,6 @@
   meaning to: consider ignoring Home for a second after a page closes.
 - Check on the device that downloaded books show in the system library without a reboot
   (the app asks the scanner to scan; see NOTES.md for what else could be done).
-- Books with an ebook and an audiobook: once one version is downloaded, a tap opens it;
-  add a way to get or open the other version.
 - Book menu: the system's menu also has Mark as read, Add to collection, Add to Favorites,
   Select and Open with; the Book info page has a favourite heart and CHOOSE ACTION.
 - Deleting a book asks the scanner to scan again: check on the device that the book also
@@ -98,11 +96,19 @@
   and `features` (see docs/BOOKORBIT_API.md); the options are checking
   those, falling back to today's behaviour, or a minimum server version. Not urgent while
   PBookOrbit has no stable release.
-- Linked editions (`book-links`, BookOrbit 3.7): BookOrbit can link a book's editions,
-  ebooks and audiobooks included, into one work. Use the links (`linked` on list items,
-  `linkedBooks` on a book) to group a book's versions instead of guessing from title and
-  first author (`companionKey()` in `src/core/bookrecords.cpp`), and count with
-  `workCount`. Ties in with getting or opening a book's other version, above.
+- Linked editions, left over from the first version:
+  - Check on the device with real links: the download dialog's choices, opening another
+    edition already downloaded, and deleting from a list row (every edition) and from
+    Book info (the one shown).
+  - The download dialog offers the first edition of each kind. Add a way to choose
+    another there, rather than through the Editions list.
+  - A view showing one library lists only that library's editions of a work in its rows.
+    Every library's could be offered, at the cost of a request per work.
+  - Ask BookOrbit to give each summary in `linked.books` its primary file, so a download
+    needn't fetch the edition's details first.
+  - A downloaded edition keeps the link info it had when downloaded until its Book info
+    page loads it again. Refresh it when the list is reloaded.
+  - Mark, in the Editions list, the edition it was opened from.
 - Series units (BookOrbit 3.11): a series book can be a volume, chapter or issue
   (`seriesUnit`, run in `seriesVolumeIndex`). The Series order sections label by
   `seriesIndex` alone, so a manga series with "Vol. 1" and "Ch. 1" shows two "1"

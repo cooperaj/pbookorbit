@@ -32,7 +32,6 @@ private slots:
         // these three are needed for a "loading" BookRow to render without error
         QCOMPARE(row.value("loaded"), false);
         QCOMPARE(row.value("id"), -1);
-        QCOMPARE(row.value("hidden"), false);
         QVERIFY(model.book(0).isEmpty());
     }
 

@@ -43,6 +43,7 @@ void CollectionList::loadPage(int, int generation)
             QVariantMap row = value.toObject().toVariantMap();
             entries.append(row);
             row.insert("serverCount", row.value("bookCount"));
+            row.insert("bookCount", workCount(row));
             row.insert("covers", QVariantList());
             row.insert("authors", QStringList());
             row.insert("formats", QStringList());
@@ -140,7 +141,7 @@ void CollectionList::showLocal()
             if (found == local.constEnd())
                 continue;
             const QVariantMap &book = *found;
-            const QString key = companionKey(book);
+            const QString key = workKey(book);
             addNew(bookKeys, {key});
             if (covers.size() < 2 && book.value("hasCover").toBool())
                 covers.append(QVariantMap{{"id", book.value("id")}, {"coverVersion", book.value("coverVersion")}});
@@ -211,7 +212,7 @@ void SeriesList::loadPage(int page, int generation)
             m_rows.append(withSavedDetails(QVariantMap{
                 {"id", series.value("id").toInt()},
                 {"name", series.value("name").toString()},
-                {"bookCount", bookCount},
+                {"bookCount", workCount(series.toVariantMap())},
                 {"serverCount", bookCount},
                 {"covers", covers},
                 {"authors", authors},
@@ -256,14 +257,14 @@ void SeriesList::showLocal()
         std::stable_sort(books.begin(), books.end(), [index](const QVariantMap &a, const QVariantMap &b) {
             return index(a) < index(b);
         });
-        QVariantMap keyed;   // companion key -> formats
+        QVariantMap keyed;   // work key -> formats
         QSet<QString> finished;
         QStringList formats;
         QStringList authors;
         QVariantList covers;
         QString lastAddedAt;
         for (const QVariantMap &book : std::as_const(books)) {
-            const QString key = companionKey(book);
+            const QString key = workKey(book);
             QStringList bookFormats = keyed.value(key).toStringList();
             addNew(bookFormats, book.value("downloadedFormats").toStringList());
             addNew(formats, book.value("downloadedFormats").toStringList());
@@ -373,7 +374,7 @@ void AuthorList::loadPage(int page, int generation)
                 {"id", author.value("id").toInt()},
                 {"name", name},
                 {"sortName", sortName},
-                {"bookCount", author.value("bookCount").toInt()},
+                {"bookCount", workCount(author.toVariantMap())},
                 {"serverCount", author.value("bookCount").toInt()},
                 {"photo", author.value("imageUrl").toString()},
                 {"lastAddedAt", author.value("lastAddedAt").toString()},
@@ -418,13 +419,13 @@ void AuthorList::showLocal()
         QString sortName = entry.value("sortName").toString();
         if (sortName.isEmpty())
             sortName = authorSortKey(it.key());
-        QVariantMap keyed;        // companion key -> formats
-        QVariantMap bookSeries;   // companion key -> series
+        QVariantMap keyed;        // work key -> formats
+        QVariantMap bookSeries;   // work key -> series
         QHash<QString, QStringList> seriesOfBooks;
         QStringList formats;
         QString lastAddedAt;
         for (const QVariantMap &book : it.value()) {
-            const QString key = companionKey(book);
+            const QString key = workKey(book);
             QStringList bookFormats = keyed.value(key).toStringList();
             addNew(bookFormats, book.value("downloadedFormats").toStringList());
             addNew(formats, book.value("downloadedFormats").toStringList());

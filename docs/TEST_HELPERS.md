@@ -76,6 +76,7 @@ It also has helpers for common steps:
 | `savedSession` | Settings for a signed-in user of `fakeServer` |
 | `serveLibrary(books, jumpBuckets)` | Has the server answer for the library with those fixtures (three books by default) |
 | `openLibrary(books, jumpBuckets, options)` | Both, and opens the app on the library |
+| `openEditions(options)` | Opens the app signed in, with the server answering for the books with linked editions in `tests/fixtures/editions` (`fakeServer.respondFrom("editions/routes.json")`) |
 | `bookRow(title, listName)`, `titlesIn(list)` | Find a book's row; read a list's titles |
 | `holdBook(title)` | Opens a row's menu without the second-long hold (`tst_bookmenu` holds for real once) |
 | `groupRows(pageName)` | Reads a Collections, Series or Authors list as `"Dune (3), ..."` |

@@ -63,7 +63,7 @@ Window {
         if (onDevice !== undefined)
             bookOpened(downloads.open(onDevice))
         else
-            downloadDialog.show(book, book.variants || [])
+            downloadDialog.show(book)
     }
 
     // Opens target (see Books.openWithTarget) in app, downloading it first if needed
@@ -71,7 +71,7 @@ Window {
         if (target.option === undefined)
             bookOpened(downloads.openWith(target.bookId, target.format, app.app))
         else
-            downloadDialog.show(target.option.book, [target.option], app)
+            downloadDialog.show(target.option.book || target.book, [target.option], app)
     }
 
     // Opening a book ends a search, closing the pages opened from it
@@ -260,19 +260,22 @@ Window {
     property int booksOfLibraryId: -1
     readonly property ListQuery booksOfQuery: booksOfField === "series" ? seriesBooksQuery
                                               : booksOfField === "collection" ? collectionBooksQuery
+                                              : booksOfField === "editions" ? editionsQuery
                                               : authorBooksQuery
-    // field is "author", "series" or "collection", values the names (or collection id) to
-    // match, and title the name shown, if not the values
-    function openBooksOf(field, values, title) {
+    // field is "author", "series", "collection" or "editions", values the names (or
+    // collection or book id) to match, title the name shown, if not the values, and libraryId
+    // the library to start in, every library's by default
+    function openBooksOf(field, values, title, libraryId) {
         booksOfBack.push({ booksOf: showingBooksOf ? { field: booksOfField, values: booksOfValues, title: booksOfPage.name,
                                                        libraryId: booksOfLibraryId }
                                                    : null,
                            info: null })
-        showBooksOf(field, values, title, -1)
+        showBooksOf(field, values, title, libraryId ?? -1)
     }
     // libraryId is the library whose books to show, or -1 for every library's
     function showBooksOf(field, values, title, libraryId) {
         booksOfPage.kind = field === "series" ? qsTr("Series", "@Series") : field === "collection" ? qsTr("Collection")
+                           : field === "editions" ? qsTr("Editions")
                            : values.length > 1 ? qsTr("Authors", "@Authors") : qsTr("Author", "@Author")
         booksOfPage.name = title || values.join(", ")
         booksOfField = field
@@ -284,9 +287,13 @@ Window {
     // Opened from a book's info page, which is above the books-of page, so closes it. Back
     // reopens it.
     function openBooksOfFromInfo(field, values) {
-        const info = { book: bookInfoPage.book, kind: bookInfoPage.kind }
+        const info = { book: bookInfoPage.book, kind: bookInfoPage.kind, edition: bookInfoPage.chosenEdition }
         showingInfo = false
-        openBooksOf(field, values)
+        // A book's editions start in the library of the list it's from
+        if (field === "editions")
+            openBooksOf(field, values, info.book.title, info.book.editionsLibraryId ?? -1)
+        else
+            openBooksOf(field, values)
         booksOfBack[booksOfBack.length - 1].info = info
     }
     // What each books-of list replaced, for Back: the list before it, if any, and the info
@@ -304,6 +311,8 @@ Window {
                 bookInfoPage.show(previous.info.book)
             if (bookInfoPage.kind !== previous.info.kind)
                 bookInfoPage.choose(previous.info.kind)
+            if (bookInfoPage.chosenEdition !== previous.info.edition)
+                bookInfoPage.chooseEdition(previous.info.edition)
             showingInfo = true
         }
     }
@@ -336,6 +345,15 @@ Window {
         libraryId: root.booksOfLibraryId
         onLibraryChosen: (id) => root.chooseBooksOfLibrary(seriesBooksQuery, id)
         onApplied: root.applyBooksOf(seriesBooksQuery)
+    }
+    // A book's editions, in BookOrbit's order
+    ListQuery {
+        id: editionsQuery
+        hasLibraries: true
+        allLibraries: true
+        libraryId: root.booksOfLibraryId
+        onLibraryChosen: (id) => root.chooseBooksOfLibrary(editionsQuery, id)
+        onApplied: root.applyBooksOf(editionsQuery)
     }
     // A collection's books: the library's sorts, with Date added meaning when it was added
     // to the collection

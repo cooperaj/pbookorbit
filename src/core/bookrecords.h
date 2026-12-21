@@ -27,11 +27,12 @@ QString looseText(const QString &text);
 // The words of some text, without the punctuation around and inside them
 QStringList words(const QString &text);
 
-// Identifies records of the same book: loose title plus first author
-QString companionKey(const QVariantMap &book);
-// A filter for every record that might share one of these books' title and first author.
-// companionKey() then picks the real matches.
-QJsonObject companionsFilter(const QVariantList &books);
+// Identifies a work: "link:<groupId>" for a book BookOrbit links to other editions,
+// otherwise "book:<id>"
+QString workKey(const QVariantMap &book);
+// A series', author's or collection's number of works, its linked editions counted once:
+// workCount where the server sends it, else bookCount
+int workCount(const QVariantMap &group);
 
 // A record's book files, primary first: those with a format and the role "primary" or
 // "content" (the same book in another format). Cover, metadata and supplement files are
@@ -43,6 +44,20 @@ QList<QVariantMap> bookFiles(const QVariantMap &book);
 QList<QVariantMap> audioTracks(const QVariantMap &book, const QString &format);
 // The bytes of a book file, or of all its tracks for an audiobook
 qint64 downloadSize(const QVariantMap &book, const QVariantMap &file);
+// A list entry for a book from its details (GET /books/:id), such as another edition the
+// lists haven't shown: authors as names, the files the lists give, whether it has a cover,
+// and linked as lists give it
+QVariantMap entryFromDetails(const QVariantMap &details);
+// Every edition of a book's work, the book's own included, from its details (linkSelf and
+// linkedBooks), in BookOrbit's order: the lead edition, then those read (the latest first)
+// and those finished, then ebooks before audiobooks, newest first, then by id. Each is its
+// summary as BookOrbit gives it plus label and kinds ("ebook", "audiobook"). Labelled as
+// BookOrbit does: its edition name, else an audio-only edition's narrator, else publisher
+// and year, else its library, with the library added where two would read the same.
+// Without linkSelf (servers before book-editions) the book's own summary is made from its
+// details, as the web client's selfEditionSummary() does. Empty for a book with no other
+// editions.
+QVariantList editions(const QVariantMap &details);
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
 // download from and an audiobook's sizeBytes counts all its tracks
@@ -53,19 +68,25 @@ QStringList ownFormats(const QVariantMap &book);
 // audiobook's sizeBytes counting all its tracks
 QVariantList formatFiles(const QVariantMap &book);
 
-// Merges other records of the same book into a row's variants and formats. With hideAudio,
-// hides an audiobook row whose ebook is also listed.
-void addCompanions(QVariantMap &row, const QList<QVariantMap> &companions, bool hideAudio);
-// Hides each audiobook row in maybeHidden (row, its companions) whose ebook companion is in
-// listedIds, and shows the rest. rows are the unmerged rows.
-void hideListedPairs(QVariantList &merged, const QVariantList &rows,
-                     const QList<std::pair<int, QList<QVariantMap>>> &maybeHidden,
-                     const QVariantList &listedIds);
+// Merges other editions of the work that the device has the details of (downloaded ones)
+// into a row's variants and formats. Their versions replace those still to be looked up.
+void addEditions(QVariantMap &row, const QList<QVariantMap> &editions);
 
-// A list row for a record: statusText, seriesText, its own variants and formats, hidden
-// false, and no section start. With dayField ("addedAt" or "lastOpenedAt") the row's
-// section is the day of that date ("yyyy-MM-dd", labelled "yyyy/MM/dd"), or "never".
-QVariantMap row(const QVariantMap &book, const QString &dayField = {});
+// A list row for a record: statusText, seriesText, variants and formats, and no section
+// start. The variants and formats are its own and those of the editions BookOrbit links it
+// to (linked.books) in libraryId, or in any library for -1; editionIds are its own id and
+// those editions', in BookOrbit's order of ids. A kind only linked editions have
+// gets a version still to be looked up, {kind, format, bookId, editionIds}, without fileId,
+// sizeBytes or book: editionIds are those editions, bookId the first. With dayField
+// ("addedAt" or "lastOpenedAt") the row's section is the day of that date ("yyyy-MM-dd",
+// labelled "yyyy/MM/dd"), or "never". editionsLibraryId is libraryId, where the row's
+// Editions list starts.
+QVariantMap row(const QVariantMap &book, const QString &dayField = {}, int libraryId = -1);
+// A list row for one of a work's editions (from editions()), as the Editions list shows one
+// it has no record of: its own title (the work's if it has none) with the work's authors
+// (details are the work's details, from another edition), its progress, its formats, and a
+// version still to be looked up for each of its kinds. No other editions are merged into it.
+QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, int libraryId);
 
 // Read, skimmed or at 100%, which a row shows as "Completed"
 bool isFinished(const QVariantMap &book);

@@ -35,8 +35,8 @@ AppTestCase {
     }
 
     // Opens the book's info page from its menu, and returns it
-    function openInfo(title) {
-        tap("bookInfo", holdBook(title))
+    function openInfo(title, listName) {
+        tap("bookInfo", holdBook(title, listName))
         const info = find("bookInfoPage")
         verify(info.visible, "the info page shows")
         return info
@@ -320,5 +320,101 @@ AppTestCase {
 
         verify(!actions.visible, "the menu closes")
         expectOpenedInReader("/Books/Dune.epub", "eink-reader.app")
+    }
+
+    // Linked editions, from tests/fixtures/editions: Dune has four ebook editions in Books
+    // and two audiobooks in Audiobooks
+    function edition(id, file) {
+        return {id: id, title: "Dune", authors: ["Frank Herbert"], file: file}
+    }
+
+    function asked(path) {
+        return fakeServer.requests.filter(r => r.method === "GET" && r.path === path).length
+    }
+
+    // It names the edition shown, and isn't there for a book with no other editions
+    function test_theEditionFieldNamesTheEditionShown() {
+        openEditions()
+
+        let info = openInfo("Dune")
+        tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
+        tap("backButton", info)
+        info = openInfo("Hyperion")
+
+        tryVerify(() => field(info, "publisherField") !== "", 5000, "the details load")
+        verify(!find("editionField", info).visible)
+    }
+
+    // In a list of every library Dune has its audiobooks too, starting on the first in
+    // BookOrbit's order
+    function test_anotherEditionsAudiobook() {
+        openEditions()
+        bookRow("Dune")
+        root.openBooksOf("series", ["Dune"])
+        const info = openInfo("Dune", "booksOfList")
+        verify(find("kindSwitch", info).visible, "a switch between the kinds")
+        compare(info.kind, "ebook", "the row's own")
+
+        tap("audiobookHalf", info)
+
+        tryCompare(find("editionField", info), "value", "Full Cast")
+        tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
+        compare(cell(info, "fileCells", "Size"), "581.7 MB")
+        compare(asked("/api/v1/books/44"), 1)
+        compare(asked("/api/v1/books/40"), 0, "not the edition it doesn't start on")
+    }
+
+    // Dungeon Crawler Carl's ebook and audiobook are editions of their own
+    function test_eachKindsEdition() {
+        openEditions()
+        const info = openInfo("Dungeon Crawler Carl")
+        tryCompare(find("editionField", info), "value", "Ace · 2020")
+
+        tap("audiobookHalf", info)
+
+        tryCompare(find("publisherField", info), "value", "Soundbooth Theater")
+        compare(cell(info, "fileCells", "Format"), "M4B")
+        compare(field(info, "editionField"), "Jeff Hays")
+    }
+
+    // With two editions on the device, the first in BookOrbit's order shows, and Delete
+    // deletes only it
+    function test_deleteOnlyTheEditionShown() {
+        openEditions({books: [edition(1, "Dune.epub"), edition(42, "Dune.pdf")]})
+        const info = openInfo("Dune")
+        tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
+        verify(field(info, "fileField").endsWith("Books/Dune.epub"), field(info, "fileField"))
+
+        tap("deleteBook", chooseAction(info))
+        tapText("Yes", find("deleteDialog"))
+
+        compare(testApp.filesIn("Books"), ["Dune.pdf"])
+        compare(field(info, "editionField"), "Chilton Books · 1965", "it stays on the edition")
+    }
+
+    function test_anEditionOnTheDeviceIsShownFirst() {
+        openEditions({books: [edition(43, "Der Wüstenplanet.epub")]})
+
+        const info = openInfo("Dune")
+
+        tryCompare(find("editionField", info), "value", "Heyne · 1967")
+        verify(field(info, "fileField").endsWith("Books/Der Wüstenplanet.epub"))
+        compare(asked("/api/v1/books/43"), 1)
+    }
+
+    // Its files are known from the details the page has, so the dialog asks for nothing
+    function test_downloadTheEditionShown() {
+        openEditions()
+        bookRow("Dune")
+        root.openBooksOf("series", ["Dune"])
+        const info = openInfo("Dune", "booksOfList")
+        tap("audiobookHalf", info)
+        tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
+        const before = fakeServer.requests.length
+
+        tap("download", chooseAction(info))
+
+        expectText("Download MP3, 581.7 MB to the Audio Books folder and open it?\n\n8.0 GB free")
+        compare(fakeServer.requests.length, before, "no request")
     }
 }

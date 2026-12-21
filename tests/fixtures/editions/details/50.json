@@ -1,0 +1,30 @@
+{
+  "id": 50,
+  "libraryId": 1,
+  "title": "Hyperion",
+  "authors": [
+    "Dan Simmons"
+  ],
+  "seriesName": "Hyperion Cantos",
+  "seriesIndex": 1,
+  "hasCover": true,
+  "coverSource": "embedded",
+  "addedAt": "2026-01-03T10:00:00.000Z",
+  "publishedDate": "1989-08-01",
+  "pageCount": 412,
+  "language": "en",
+  "publisher": "Doubleday",
+  "genres": [
+    "Science Fiction"
+  ],
+  "description": "<p>Hyperion.</p>",
+  "files": [
+    {
+      "id": 501,
+      "format": "epub",
+      "role": "primary",
+      "sizeBytes": 1950000,
+      "filename": "Hyperion - Dan Simmons.epub"
+    }
+  ]
+}

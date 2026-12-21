@@ -1,0 +1,21 @@
+{
+  "buckets": [
+    {
+      "key": "d",
+      "label": "D",
+      "index": 0
+    },
+    {
+      "key": "h",
+      "label": "H",
+      "index": 2
+    },
+    {
+      "key": "p",
+      "label": "P",
+      "index": 3
+    }
+  ],
+  "total": 4,
+  "kind": "letter"
+}

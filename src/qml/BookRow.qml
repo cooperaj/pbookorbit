@@ -3,10 +3,8 @@ import "units.js" as Units
 import "books.js" as Books
 
 // One book in the list (see ListRow): cover, then title, authors, and a line with reading
-// status and series. Formats show at the right of the author line (all of them when an
-// ebook and audiobook share the row), in a pill if on the device. A row that another row
-// stands in for (an audiobook record whose ebook row shows both) is hidden with zero
-// height.
+// status and series. Formats show at the right of the author line (those of every edition
+// the row stands for), in a pill if on the device.
 //
 // Tapping sends clicked(). Holding sends held() for the book menu, which first sets
 // focused to draw a thick black frame, like the focused search box.
@@ -27,8 +25,6 @@ ListRow {
     sectionLabel: book.sectionLabel
     tappable: book.loaded === true
     holdable: true
-    height: book.hidden === true ? 0 : rowHeight
-    visible: book.hidden !== true
 
     picture: Cover {
         anchors.fill: parent
