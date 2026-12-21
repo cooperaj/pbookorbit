@@ -9,16 +9,17 @@
 // variants are sorted), then its own if no version is from it, then its other editions'
 function recordIds(book) {
     const ids = []
-    for (const variant of book.variants || []) {
-        if (ids.indexOf(variant.bookId) < 0)
-            ids.push(variant.bookId)
-    }
-    if (book.id !== undefined && ids.indexOf(book.id) < 0)
-        ids.push(book.id)
-    for (const id of book.editionIds || []) {
+    const add = id => {
         if (ids.indexOf(id) < 0)
             ids.push(id)
     }
+
+    for (const variant of book.variants || [])
+        add(variant.bookId)
+    if (book.id !== undefined)
+        add(book.id)
+    for (const id of book.editionIds || [])
+        add(id)
     return ids
 }
 
@@ -92,12 +93,4 @@ function openWithTarget(book, downloads, kind) {
             return { bookId: version.bookId, format: version.format, apps: apps, option: version, book: book }
     }
     return null
-}
-
-// Which of a kind's editions (from bookOrbit.editions()) a book starts on: one on the device, else
-// the book's own (ownId) if it has that kind, else the first. undefined if none has it.
-function startingEdition(editions, kind, ownId, downloads) {
-    const ofKind = editions.filter(e => e.kinds.indexOf(kind) >= 0)
-    return ofKind.find(e => downloads.kindsOnDevice(e.bookId).indexOf(kind) >= 0)
-        || ofKind.find(e => e.bookId === ownId) || ofKind[0]
 }

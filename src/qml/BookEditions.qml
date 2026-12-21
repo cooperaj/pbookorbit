@@ -1,5 +1,4 @@
 import QtQuick
-import "books.js" as Books
 
 // A list row's editions: its own record and the editions BookOrbit links it to in the row's
 // library (book.editionIds, see bookrecords::row). Their order and labels come from the
@@ -17,16 +16,17 @@ QtObject {
     // Whether a request for one of them failed, with nothing saved to show instead
     property bool failed: false
 
+    // The ids of the row's editions, its own included
+    readonly property var editionIds: book.editionIds || [book.id]
     readonly property var ownDetails: detailsById[book.id]
     // Whether the editions are known: the row's own details are in
     readonly property bool ready: ownDetails !== undefined
-    // Every edition of the work in BookOrbit's order (see bookrecords::editions()), in any
-    // library, or empty until ready and for a book with no other editions
-    readonly property var allEditions: ready ? bookOrbit.editions(ownDetails) : []
-    // The row's editions among them, those in its library
+    // The row's editions in BookOrbit's order (see bookrecords::editions()), or empty until
+    // ready and for a book with no other editions. The work can have more, in other libraries.
     readonly property var editions: {
-        const ids = book.editionIds || [book.id]
-        return allEditions.filter(e => ids.indexOf(e.bookId) >= 0)
+        if (!ready)
+            return []
+        return bookOrbit.editions(ownDetails).filter(e => editionIds.indexOf(e.bookId) >= 0)
     }
 
     // Forgets the details, for a row shown again or another row
@@ -61,9 +61,12 @@ QtObject {
         return editions.filter(e => e.kinds.indexOf(kind) >= 0)
     }
 
-    // The edition a kind starts on (see Books.startingEdition()), or undefined
+    // The edition a kind starts on: one on the device, else the row's own if it has that
+    // kind, else the first. undefined if none has it.
     function startingEdition(kind) {
-        return Books.startingEdition(editions, kind, book.id, downloads)
+        const ofKind = editionsOf(kind)
+        return ofKind.find(e => downloads.kindsOnDevice(e.bookId).indexOf(kind) >= 0)
+            || ofKind.find(e => e.bookId === book.id) || ofKind[0]
     }
 
     // An edition as a list row: the row itself for its own record (or once they're in, one
@@ -72,10 +75,10 @@ QtObject {
     // or null until its details arrive
     function entry(bookId) {
         const details = detailsById[bookId]
-        const fromDetails = details !== undefined && details.id === bookId
-        if (bookId === book.id && (!fromDetails || (book.variants || []).some(v => v.fileId !== undefined)))
+        const hasFile = (book.variants || []).some(v => v.fileId !== undefined)
+        if (bookId === book.id && (details === undefined || hasFile))
             return book
-        if (fromDetails)
+        if (details !== undefined)
             return bookOrbit.bookRow(details)
         const variant = (book.variants || []).find(v => v.bookId === bookId && v.book)
         return variant ? variant.book : null
@@ -96,8 +99,7 @@ QtObject {
     readonly property Connections detailsArrive: Connections {
         target: bookOrbit.details
         function onBookDetails(bookId, details) {
-            const ids = model.book.editionIds || [model.book.id]
-            if (ids.indexOf(bookId) < 0)
+            if (model.editionIds.indexOf(bookId) < 0)
                 return
             if (details === undefined || Object.keys(details).length === 0) {
                 if (model.requested[bookId])

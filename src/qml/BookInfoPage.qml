@@ -13,7 +13,7 @@ import "format.js" as Format
 // A book with an ebook and an audiobook has an AUDIOBOOK | EBOOK switch under the fields
 // beside the cover. It starts on the kind on the device if only one is, else on the row's
 // own (its ebook if it has both). Each kind starts on its starting edition (see
-// Books.startingEdition()), and everything under the header describes that edition. A book
+// BookEditions.startingEdition()), and everything under the header describes that edition. A book
 // with other editions, in any library, has an Edition field under Series naming the one
 // shown, which opens the list of them all, as Series opens the series' books.
 //
@@ -82,8 +82,7 @@ InfoPage {
     // The described edition's details, once its place among the editions is known, so an
     // edition that isn't the kind's first isn't asked for on the way
     function loadDetails() {
-        if (editions.ready || page.book.editionIds === undefined || page.book.editionIds.length <= 1
-                || downloads.isOnDevice(editionId))
+        if (editions.ready || editions.editionIds.length <= 1 || downloads.isOnDevice(editionId))
             editions.load(editionId)
     }
 
@@ -122,8 +121,14 @@ InfoPage {
     readonly property var record: entry || book
     // The chosen version, as in DownloadDialog's options, or null if it has no file or it
     // isn't known yet
-    readonly property var version: editions.version(editionId, kind)
-                                   || (!hasKinds && editionId === book.id ? Books.versions(book, downloads).find(v => v.fileId !== undefined) || null : null)
+    readonly property var version: {
+        const known = editions.version(editionId, kind)
+        if (known !== null || hasKinds || editionId !== book.id)
+            return known
+        // A row with no versions listed still has the file Downloads would pick (see
+        // Books.versions)
+        return Books.versions(book, downloads).find(v => v.fileId !== undefined) || null
+    }
     // GET /books/:id for the edition, once loaded
     readonly property var details: editions.detailsById[editionId] || ({})
     // The edition alone, as a book of its own record only, for Open with and Delete
