@@ -28,6 +28,8 @@ public:
 
     QString url() const;
     QVariantList requests() const { return m_requests; }
+    // The requests sent to method and path, in order
+    Q_INVOKABLE QVariantList requestsTo(const QString &method, const QString &path) const;
     bool reachable() const { return m_server.isListening(); }
     void setReachable(bool reachable);
 

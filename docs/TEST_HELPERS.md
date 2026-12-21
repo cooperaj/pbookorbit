@@ -30,6 +30,7 @@ types, then waits for the result with `tryCompare` or `tryVerify`. `fakeServer` 
 | `respond(method, path, status, fixture, match)` | Replies with a fixture from `tests/fixtures/` |
 | `respondJson(method, path, status, body, match)` | Replies with a body made in the test, such as a list of 60 series |
 | `requests` | What the client sent |
+| `requestsTo(method, path)` | Those sent to one method and path, such as `requestsTo("GET", "/api/v1/books/1")` |
 | `reachable = false` | Refuses connections, as when the network is down |
 | `hold(method, path)`, `release(method, path)` | Keeps those requests waiting until released, for acting while a reply is on its way |
 
@@ -76,7 +77,9 @@ It also has helpers for common steps:
 | `savedSession` | Settings for a signed-in user of `fakeServer` |
 | `serveLibrary(books, jumpBuckets)` | Has the server answer for the library with those fixtures (three books by default) |
 | `openLibrary(books, jumpBuckets, options)` | Both, and opens the app on the library |
-| `openEditions(options)` | Opens the app signed in, with the server answering for the books with linked editions in `tests/fixtures/editions` (`fakeServer.respondFrom("editions/routes.json")`) |
+| `openLinkedLibrary(options)` | Opens the app signed in, with the server answering for the books with linked editions in `tests/fixtures/editions` (`fakeServer.respondFrom("editions/routes.json")`) |
+| `duneEdition(id)`, `onDevice(book, file, extra)` | An edition of Dune in those fixtures as a book entry; a book entry for the `books` option with its file on the device |
+| `openSeries(name)` | Opens a series' books from the Series tab |
 | `bookRow(title, listName)`, `titlesIn(list)` | Find a book's row; read a list's titles |
 | `holdBook(title)` | Opens a row's menu without the second-long hold (`tst_bookmenu` holds for real once) |
 | `groupRows(pageName)` | Reads a Collections, Series or Authors list as `"Dune (3), ..."` |

@@ -144,6 +144,17 @@ void FakeServer::release(const QString &method, const QString &path)
     }
 }
 
+QVariantList FakeServer::requestsTo(const QString &method, const QString &path) const
+{
+    QVariantList sent;
+    for (const QVariant &request : m_requests) {
+        const QVariantMap fields = request.toMap();
+        if (fields.value("method") == method && fields.value("path") == path)
+            sent.append(request);
+    }
+    return sent;
+}
+
 void FakeServer::reset()
 {
     m_responses.clear();

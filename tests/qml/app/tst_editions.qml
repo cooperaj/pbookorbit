@@ -9,11 +9,8 @@ import "../helpers"
 AppTestCase {
     name: "Editions"
 
-    function dune(id, file, extra) {
-        return Object.assign({id: id, title: "Dune", authors: ["Frank Herbert"], file: file}, extra || {})
-    }
-
-    function gets() {
+    // The books whose details were asked for
+    function detailsAskedFor() {
         return fakeServer.requests.filter(r => r.method === "GET" && /^\/api\/v1\/books\/\d+$/.test(r.path))
                                   .map(r => r.path)
     }
@@ -54,14 +51,9 @@ AppTestCase {
         return row
     }
 
-    function filterBy(option) {
-        tap("filterButton", find("booksOfPage"))
-        tap(option, find("filterMenu"))
-    }
-
     // From the Books library: its four editions of Dune, from the details Book info has
     function test_aBooksEditionsInItsLibrary() {
-        openEditions()
+        openLinkedLibrary()
 
         const page = openEditionsOf("Dune")
 
@@ -71,26 +63,26 @@ AppTestCase {
         compare(editionRow("Chilton Books · 1965").book.statusText, "30% read")
         compare(editionRow("Ace · 1990").book.formats, ["pdf"])
         verify(!find("sortButton", page).visible, "in BookOrbit's order only")
-        compare(gets(), ["/api/v1/books/1"], "no request but Dune's details")
+        compare(detailsAskedFor(), ["/api/v1/books/1"], "no request but Dune's details")
     }
 
     // A list of every library has the audiobooks too, which the content type can pick out
     function test_everyLibrarysEditions() {
-        openEditions()
+        openLinkedLibrary()
         bookRow("Dune")
-        root.openBooksOf("series", ["Dune"])
+        openSeries("Dune")
         openEditionsOf("Dune", "booksOfList")
         compare(labels(6), ["50th Anniversary", "Chilton Books · 1965", "Ace · 1990", "Heyne · 1967",
                             "Full Cast", "Scott Brick"])
 
-        filterBy("Ebooks")
+        showOnly("booksOfPage", "Audiobooks")
 
         compare(labels(2), ["Full Cast", "Scott Brick"])
     }
 
     // From the Audiobooks library its audiobooks, until another library is chosen
     function test_chooseAnotherLibrary() {
-        openEditions()
+        openLinkedLibrary()
         bookRow("Dune")
         tap("filterButton", find("bookList"))
         tap("library Audiobooks", find("filterMenu"))
@@ -98,23 +90,24 @@ AppTestCase {
         openEditionsOf("Dune")
         compare(labels(2), ["Full Cast", "Scott Brick"])
 
-        filterBy("library Books")
+        tap("filterButton", find("booksOfPage"))
+        tap("library Books", find("filterMenu"))
 
         compare(labels(4), ["50th Anniversary", "Chilton Books · 1965", "Ace · 1990", "Heyne · 1967"])
     }
 
     function test_downloadedOnly() {
-        openEditions({books: [dune(43, "Der Wüstenplanet.epub")]})
+        openLinkedLibrary({books: [onDevice(duneEdition(43), "Der Wüstenplanet.epub")]})
         openEditionsOf("Dune")
         labels(4)
 
-        filterBy("downloadedOnly")
+        setDownloadedOnly("booksOfPage")
 
         compare(labels(1), ["Heyne · 1967"])
     }
 
     function test_tapADownloadedEditionToOpenIt() {
-        openEditions({books: [dune(43, "Der Wüstenplanet.epub")]})
+        openLinkedLibrary({books: [onDevice(duneEdition(43), "Der Wüstenplanet.epub")]})
         openEditionsOf("Dune")
 
         mouseClick(editionRow("Heyne · 1967"))
@@ -124,7 +117,7 @@ AppTestCase {
 
     // Its file comes with its details
     function test_tapAnotherEditionToDownloadIt() {
-        openEditions()
+        openLinkedLibrary()
         openEditionsOf("Dune")
 
         mouseClick(editionRow("Ace · 1990"))
@@ -132,12 +125,12 @@ AppTestCase {
         expectText("Download PDF, 5.0 MB to the Books folder and open it?\n\n8.0 GB free")
         tapText("Download")
         expectOpenedInReader("/Books/Dune - Frank Herbert.pdf")
-        compare(gets(), ["/api/v1/books/1", "/api/v1/books/42"])
+        compare(detailsAskedFor(), ["/api/v1/books/1", "/api/v1/books/42"])
     }
 
     // Its Book info is the edition's alone, and Back goes the way it came
     function test_anEditionsBookInfo() {
-        openEditions()
+        openLinkedLibrary()
         const page = openEditionsOf("Dune")
         const menu = find("bookMenu")
         menu.open(editionRow("Ace · 1990"))
@@ -173,11 +166,12 @@ AppTestCase {
                                 linkedBooks: all.filter(e => e.bookId !== id)})
         const linked = {groupId: 7, memberCount: 3, books: []}
         open(savedSession, {offline: true, books: [
-            dune(1, "Dune.epub", {libraryId: 1, files: [{id: 11, format: "epub", role: "primary"}], linked: linked,
-                                  details: details(1)}),
-            dune(43, "Der Wüstenplanet.epub", {libraryId: 1, title: "Der Wüstenplanet", linked: linked,
-                                               files: [{id: 431, format: "epub", role: "primary"}],
-                                               details: details(43)})]})
+            onDevice(duneEdition(1), "Dune.epub", {
+                libraryId: 1, files: [{id: 11, format: "epub", role: "primary"}], linked: linked,
+                details: details(1)}),
+            onDevice(duneEdition(43), "Der Wüstenplanet.epub", {
+                libraryId: 1, title: "Der Wüstenplanet", files: [{id: 431, format: "epub", role: "primary"}],
+                linked: linked, details: details(43)})]})
         tryCompare(find("bookList"), "count", 1)
 
         openEditionsOf(find("bookList").itemAtIndex(0).book.title)

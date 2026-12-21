@@ -9,11 +9,6 @@ AppTestCase {
 
     readonly property var dune: ({id: 1, title: "Dune", authors: ["Frank Herbert"], formats: ["epub"]})
 
-    // A book entry saved with a file of this name on the device
-    function onDevice(book, file) {
-        return Object.assign({}, book, {file: file})
-    }
-
     function openDownloadsLibrary(options) {
         openLibrary("libraries/downloads.json", "libraries/downloads-jump-buckets.json", options)
     }

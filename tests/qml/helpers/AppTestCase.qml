@@ -35,9 +35,26 @@ UiTestCase {
 
     // Opens the app signed in, on the Books library, with the server answering for the books
     // with linked editions in tests/fixtures/editions (see its make.py)
-    function openEditions(options) {
+    function openLinkedLibrary(options) {
         fakeServer.respondFrom("editions/routes.json")
         open(savedSession, options)
+    }
+
+    // An edition of Dune in tests/fixtures/editions, as a book entry
+    function duneEdition(id) {
+        return {id: id, title: "Dune", authors: ["Frank Herbert"]}
+    }
+
+    // A book entry saved with a file of this name on the device, with any other fields in
+    // extra
+    function onDevice(book, file, extra) {
+        return Object.assign({}, book, {file: file}, extra || {})
+    }
+
+    // Opens a series' books from the Series tab
+    function openSeries(name) {
+        tap("SeriesTab")
+        mouseClick(groupRow("seriesPage", name))
     }
 
     readonly property string audiobookPlayer: "/ebrmain/bin/audio_books.app"

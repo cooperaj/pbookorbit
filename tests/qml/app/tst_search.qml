@@ -19,10 +19,6 @@ AppTestCase {
                                          seriesName: "Dune", formats: ["epub"]})
     readonly property var hyperion: ({id: 2, title: "Hyperion", authors: ["Dan Simmons"], formats: ["epub"]})
 
-    function onDevice(book, file) {
-        return Object.assign({}, book, {file: file})
-    }
-
     function openSearchLibrary(settings, options) {
         fakeServer.respond("POST", "/api/v1/libraries/1/books", 200, "libraries/search-dune.json", {q: "dune"})
         fakeServer.respond("POST", "/api/v1/libraries/1/books", 200, "libraries/search-none.json", {q: "zzz"})

@@ -37,10 +37,6 @@ UiTestCase {
         return editions
     }
 
-    function asked(path) {
-        return fakeServer.requests.filter(r => r.path === path).length
-    }
-
     function labels(editions) {
         return editions.map(e => e.label).join(", ")
     }
@@ -78,7 +74,7 @@ UiTestCase {
         compare(editions.version(42, "audiobook"), null, "it has no audiobook")
         compare(editions.entry(42).title, "Dune")
         verify(editions.entry(1) === editions.book, "the row itself for its own record")
-        compare(asked("/api/v1/books/42"), 1)
-        compare(asked("/api/v1/books/1"), 1)
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/42").length, 1)
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/1").length, 1)
     }
 }

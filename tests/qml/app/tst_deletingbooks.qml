@@ -12,11 +12,6 @@ AppTestCase {
     readonly property var hailMary: ({id: 5, title: "Project Hail Mary", authors: ["Andy Weir"],
                                       formats: ["epub", "m4b"]})
 
-    // A book entry saved with a file of this name on the device
-    function onDevice(book, file, extra) {
-        return Object.assign({}, book, {file: file}, extra || {})
-    }
-
     function openDownloadsLibrary(options) {
         openLibrary("libraries/downloads.json", "libraries/downloads-jump-buckets.json", options)
     }

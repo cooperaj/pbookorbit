@@ -13,10 +13,6 @@ AppTestCase {
     readonly property var hailMary: ({id: 5, title: "Project Hail Mary", authors: ["Andy Weir"],
                                       formats: ["epub", "m4b"]})
 
-    function onDevice(book, file, extra) {
-        return Object.assign({}, book, {file: file}, extra || {})
-    }
-
     // Dune and Dune Messiah, by Frank Herbert in the Dune series, and Hyperion, by Dan
     // Simmons in no series
     function openMenuLibrary(options) {
@@ -323,18 +319,11 @@ AppTestCase {
     }
 
     // Linked editions, from tests/fixtures/editions: Dune has four ebook editions in Books
-    // and two audiobooks in Audiobooks
-    function edition(id, file) {
-        return {id: id, title: "Dune", authors: ["Frank Herbert"], file: file}
-    }
-
-    function asked(path) {
-        return fakeServer.requests.filter(r => r.method === "GET" && r.path === path).length
-    }
+    // and two audiobooks in Audiobooks.
 
     // It names the edition shown, and isn't there for a book with no other editions
     function test_theEditionFieldNamesTheEditionShown() {
-        openEditions()
+        openLinkedLibrary()
 
         let info = openInfo("Dune")
         tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
@@ -348,9 +337,9 @@ AppTestCase {
     // In a list of every library Dune has its audiobooks too, starting on the first in
     // BookOrbit's order
     function test_anotherEditionsAudiobook() {
-        openEditions()
+        openLinkedLibrary()
         bookRow("Dune")
-        root.openBooksOf("series", ["Dune"])
+        openSeries("Dune")
         const info = openInfo("Dune", "booksOfList")
         verify(find("kindSwitch", info).visible, "a switch between the kinds")
         compare(info.kind, "ebook", "the row's own")
@@ -360,13 +349,13 @@ AppTestCase {
         tryCompare(find("editionField", info), "value", "Full Cast")
         tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
         compare(cell(info, "fileCells", "Size"), "581.7 MB")
-        compare(asked("/api/v1/books/44"), 1)
-        compare(asked("/api/v1/books/40"), 0, "not the edition it doesn't start on")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/44").length, 1)
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/40").length, 0, "not the edition it doesn't start on")
     }
 
     // Dungeon Crawler Carl's ebook and audiobook are editions of their own
     function test_eachKindsEdition() {
-        openEditions()
+        openLinkedLibrary()
         const info = openInfo("Dungeon Crawler Carl")
         tryCompare(find("editionField", info), "value", "Ace · 2020")
 
@@ -380,7 +369,7 @@ AppTestCase {
     // With two editions on the device, the first in BookOrbit's order shows, and Delete
     // deletes only it
     function test_deleteOnlyTheEditionShown() {
-        openEditions({books: [edition(1, "Dune.epub"), edition(42, "Dune.pdf")]})
+        openLinkedLibrary({books: [onDevice(duneEdition(1), "Dune.epub"), onDevice(duneEdition(42), "Dune.pdf")]})
         const info = openInfo("Dune")
         tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
         verify(field(info, "fileField").endsWith("Books/Dune.epub"), field(info, "fileField"))
@@ -393,21 +382,21 @@ AppTestCase {
     }
 
     function test_anEditionOnTheDeviceIsShownFirst() {
-        openEditions({books: [edition(43, "Der Wüstenplanet.epub")]})
+        openLinkedLibrary({books: [onDevice(duneEdition(43), "Der Wüstenplanet.epub")]})
 
         const info = openInfo("Dune")
 
         tryCompare(find("editionField", info), "value", "Heyne · 1967")
         verify(field(info, "fileField").endsWith("Books/Der Wüstenplanet.epub"))
-        compare(asked("/api/v1/books/43"), 1)
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/43").length, 1)
     }
 
     // Its files are known from the details the page has, so the dialog asks for no details.
     // Other requests, such as the edition's cover, can arrive at any time.
     function test_downloadTheEditionShown() {
-        openEditions()
+        openLinkedLibrary()
         bookRow("Dune")
-        root.openBooksOf("series", ["Dune"])
+        openSeries("Dune")
         const info = openInfo("Dune", "booksOfList")
         tap("audiobookHalf", info)
         tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
@@ -415,7 +404,7 @@ AppTestCase {
         tap("download", chooseAction(info))
 
         expectText("Download MP3, 581.7 MB to the Audio Books folder and open it?\n\n8.0 GB free")
-        compare(asked("/api/v1/books/44"), 1, "the edition's details, for the page only")
-        compare(asked("/api/v1/books/1"), 1, "the row's, for the page only")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/44").length, 1, "the edition's details, for the page only")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/1").length, 1, "the row's, for the page only")
     }
 }
