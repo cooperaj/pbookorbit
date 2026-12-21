@@ -7,7 +7,7 @@
 #include <QLocale>
 #include <QRegularExpression>
 #include <algorithm>
-#include <optional>
+#include <limits>
 
 namespace bookrecords {
 
@@ -309,9 +309,7 @@ QVariantMap entryFromDetails(const QVariantMap &details)
 // The book itself as one of its editions, made from its details
 static QVariantMap selfEdition(const QVariantMap &details)
 {
-    QStringList formats;
-    for (const QVariantMap &file : bookFiles(details))
-        addNew(formats, {file.value("format").toString().toLower()});
+    const QStringList formats = ownFormats(details);
     bool yearOk = false;
     const int year = details.value("publishedDate").toString().left(4).toInt(&yearOk);
     return {
@@ -347,7 +345,7 @@ static QString editionLabel(const QVariantMap &edition)
     }
     const QString publisher = edition.value("publisher").toString().trimmed();
     const QVariant year = edition.value("publishedYear");
-    const bool hasYear = !year.isNull() && year.isValid();
+    const bool hasYear = !year.isNull();
     if (!publisher.isEmpty() && hasYear)
         return publisher + " · " + QString::number(year.toInt());
     if (!publisher.isEmpty())
@@ -362,8 +360,8 @@ QVariantList editions(const QVariantMap &details)
     const QVariantList linked = details.value("linkedBooks").toList();
     if (linked.isEmpty())
         return {};
-    QList<QVariantMap> all{details.contains("linkSelf") && !details.value("linkSelf").isNull()
-                               ? details.value("linkSelf").toMap() : selfEdition(details)};
+    QList<QVariantMap> all{!details.value("linkSelf").isNull() ? details.value("linkSelf").toMap()
+                                                               : selfEdition(details)};
     for (const QVariant &value : linked)
         all.append(value.toMap());
 
@@ -373,11 +371,14 @@ QVariantList editions(const QVariantMap &details)
 
     // Read last, then finished, then never read
     const auto readRank = [](const QVariantMap &e) {
-        return !e.value("lastReadAt").toString().isEmpty() ? 0 : e.value("progress").toMap().value("finished").toBool() ? 1 : 2;
+        if (!e.value("lastReadAt").toString().isEmpty())
+            return 0;
+        return e.value("progress").toMap().value("finished").toBool() ? 1 : 2;
     };
+    // Those without a year last
     const auto year = [](const QVariantMap &e) {
         const QVariant value = e.value("publishedYear");
-        return value.isNull() || !value.isValid() ? std::optional<int>() : std::optional<int>(value.toInt());
+        return value.isNull() ? std::numeric_limits<int>::min() : value.toInt();
     };
     std::stable_sort(all.begin(), all.end(), [&](const QVariantMap &a, const QVariantMap &b) {
         if (a.value("isLead").toBool() != b.value("isLead").toBool())
@@ -390,7 +391,7 @@ QVariantList editions(const QVariantMap &details)
         if (audioOnly(a) != audioOnly(b))
             return !audioOnly(a);
         if (year(a) != year(b))
-            return !year(b).has_value() || (year(a).has_value() && *year(a) > *year(b));
+            return year(a) > year(b);
         return a.value("bookId").toInt() < b.value("bookId").toInt();
     });
 
@@ -457,7 +458,7 @@ QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, i
     const QVariantMap entry{
         {"id", edition.value("bookId")},
         {"libraryId", edition.value("libraryId")},
-        {"title", title.isNull() || !title.isValid() ? work.value("title") : title},
+        {"title", title.isNull() ? work.value("title") : title},
         {"authors", work.value("authors")},
         {"coverVersion", edition.value("coverUpdatedAt").toString()},
         {"readingProgress", progress.isEmpty() ? QVariant() : progress.value("percentage")},

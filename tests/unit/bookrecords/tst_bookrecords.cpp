@@ -4,25 +4,6 @@
 
 using namespace bookrecords;
 
-// A linked book's own summary, with another edition so it has editions at all
-static QVariantMap withOther(const QVariantMap &self)
-{
-    QVariantMap edition{{"bookId", 1}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}}};
-    for (auto it = self.cbegin(); it != self.cend(); ++it)
-        edition.insert(it.key(), it.value());
-    return {{"id", 1}, {"linkSelf", edition},
-            {"linkedBooks", QVariantList{QVariantMap{{"bookId", 2}, {"libraryName", "Books"},
-                                                     {"formats", QStringList{"epub"}}, {"editionName", "Other"}}}}};
-}
-
-static QStringList labels(const QVariantList &editions)
-{
-    QStringList labels;
-    for (const QVariant &edition : editions)
-        labels.append(edition.toMap().value("label").toString());
-    return labels;
-}
-
 // Book records as the server lists them, with only the fields under test
 class TestBookRecords : public QObject
 {
@@ -44,6 +25,24 @@ class TestBookRecords : public QObject
         for (const QVariant &variant : variants)
             kinds.append(variant.toMap().value("kind").toString());
         return kinds;
+    }
+
+    // A linked book's own summary, with another edition so it has editions at all
+    static QVariantMap withOther(const QVariantMap &self)
+    {
+        QVariantMap edition{{"bookId", 1}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}}};
+        edition.insert(self);
+        return {{"id", 1}, {"linkSelf", edition},
+                {"linkedBooks", QVariantList{QVariantMap{{"bookId", 2}, {"libraryName", "Books"},
+                                                         {"formats", QStringList{"epub"}}, {"editionName", "Other"}}}}};
+    }
+
+    static QStringList labels(const QVariantList &editions)
+    {
+        QStringList labels;
+        for (const QVariant &edition : editions)
+            labels.append(edition.toMap().value("label").toString());
+        return labels;
     }
 
 private slots:
@@ -160,7 +159,6 @@ private slots:
         QVERIFY(!audiobook.contains("fileId"));
     }
 
-    // An edition opened from its details keeps its link, so its download saves its work
     // An edition the Editions list has no record of: itself alone, with the work's authors,
     // and its files to look up
     void editionRowIsTheEditionAlone()
@@ -188,6 +186,7 @@ private slots:
         }
     }
 
+    // An edition opened from its details keeps its link, so its download saves its work
     void entryFromDetailsKeepsItsLink()
     {
         const QVariantMap details{{"id", 41}, {"title", "Dune"}, {"linkGroupId", 7}, {"linkedBooks", QVariantList{
@@ -221,22 +220,6 @@ private slots:
         QCOMPARE(shown.value("formats").toStringList(), (QStringList{"epub", "m4b"}));
     }
 
-    // The third line of a book's row
-    void statusAndSeries_data()
-    {
-        QTest::addColumn<QString>("status");
-        QTest::addColumn<double>("progress");
-        QTest::addColumn<QString>("statusText");
-        QTest::newRow("unread") << "" << 0.0 << "";
-        QTest::newRow("reading, no progress") << "reading" << 0.0 << "Reading";
-        QTest::newRow("part read") << "" << 19.4 << "19% read";
-        QTest::newRow("barely started") << "reading" << 0.2 << "1% read";
-        QTest::newRow("nearly done") << "reading" << 99.8 << "99% read";
-        QTest::newRow("at the end") << "reading" << 100.0 << "Completed";
-        QTest::newRow("skimmed") << "skimmed" << 0.0 << "Completed";
-        QTest::newRow("on hold") << "on_hold" << 40.0 << "On hold";
-        QTest::newRow("abandoned") << "abandoned" << 0.0 << "Abandoned";
-    }
     void editionLabels_data()
     {
         QTest::addColumn<QVariantMap>("edition");
@@ -287,8 +270,7 @@ private slots:
         const auto edition = [](int id, const QVariantMap &fields) {
             QVariantMap e{{"bookId", id}, {"libraryName", "Books"}, {"formats", QStringList{"epub"}},
                           {"editionName", QString::number(id)}};
-            for (auto it = fields.cbegin(); it != fields.cend(); ++it)
-                e.insert(it.key(), it.value());
+            e.insert(fields);
             return QVariant(e);
         };
         const QVariantMap details{
@@ -330,6 +312,23 @@ private slots:
 
         QCOMPARE(shown, (QStringList{"41 50th Anniversary ebook", "1 Chilton Books · 1965 ebook", "40 Scott Brick audiobook"}));
         QVERIFY(bookrecords::editions({{"id", 2}, {"linkedBooks", QVariantList()}}).isEmpty());
+    }
+
+    // The third line of a book's row
+    void statusAndSeries_data()
+    {
+        QTest::addColumn<QString>("status");
+        QTest::addColumn<double>("progress");
+        QTest::addColumn<QString>("statusText");
+        QTest::newRow("unread") << "" << 0.0 << "";
+        QTest::newRow("reading, no progress") << "reading" << 0.0 << "Reading";
+        QTest::newRow("part read") << "" << 19.4 << "19% read";
+        QTest::newRow("barely started") << "reading" << 0.2 << "1% read";
+        QTest::newRow("nearly done") << "reading" << 99.8 << "99% read";
+        QTest::newRow("at the end") << "reading" << 100.0 << "Completed";
+        QTest::newRow("skimmed") << "skimmed" << 0.0 << "Completed";
+        QTest::newRow("on hold") << "on_hold" << 40.0 << "On hold";
+        QTest::newRow("abandoned") << "abandoned" << 0.0 << "Abandoned";
     }
 
     void statusAndSeries()
