@@ -41,6 +41,13 @@ UiTestCase {
         return editions.map(e => e.label).join(", ")
     }
 
+    // In Books, Dune's four ebooks and not its audiobooks, which are in Audiobooks
+    function test_aRowsEditionsAreThoseInItsLibrary() {
+        const editions = make(duneInBooks)
+
+        compare(labels(editions.editions), "50th Anniversary, Chilton Books · 1965, Ace · 1990, Heyne · 1967")
+    }
+
     // An audiobook's narrator names it when it has no edition name
     function test_aKindsEditions() {
         const editions = make(duneEverywhere)
