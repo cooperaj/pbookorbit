@@ -38,8 +38,8 @@ InfoPage {
         case "error": return qsTr("Could not read or save the EPUB setting. Check device storage.")
         default:
             if (restartNeeded)
-                return qsTr("Restart the device to apply the change. Individual book settings stay in place.")
-            return qsTr("Use the native reader and start PBookOrbit in the background. This device setting applies to all accounts. Individual book settings take priority.")
+                return qsTr("Restart the device to apply the change.")
+            return ""
         }
     }
 
@@ -69,8 +69,8 @@ InfoPage {
 
     function statusMessage() {
         switch (stateCode) {
-        case "off": return qsTr("Sync is off. For supported EPUBs, PBookOrbit sends your position only if you are further ahead or BookOrbit has no position yet. With EPUB startup enabled, opening a book also applies changes from BookOrbit.")
-        case "idle": return qsTr("Sync also detects books opened in the PocketBook library. Select an EPUB below to check it.")
+        case "off": return qsTr("Sync is off.")
+        case "idle": return qsTr("Select an EPUB to compare positions.")
         case "local": return qsTr("The device position is ready to send.")
         case "checking": return qsTr("Checking reading progress…")
         case "same": return qsTr("Both positions match.")
@@ -168,13 +168,9 @@ InfoPage {
         }
         Paragraph {
             objectName: "epubStartupInfo"
+            visible: text !== ""
             size: Units.bodySmall
             text: page.startupMessage()
-        }
-        Paragraph {
-            visible: page.syncing && page.epubState === "on"
-            size: Units.bodySmall
-            text: qsTr("When you open an EPUB, changes from BookOrbit are applied automatically. If both positions changed, you choose. Offline, the book opens locally.")
         }
         Column {
             visible: page.syncing
@@ -189,8 +185,9 @@ InfoPage {
                 onClicked: page.backend.syncSessions = !checked
             }
             Paragraph {
+                visible: sessions.checked && page.backend.syncSessionCount > 0
                 size: Units.bodySmall
-                text: qsTr("Reading time stays on the device until the reader saves your position. Only sessions with measurable forward progress are sent. BookOrbit lists the source as web. Turning off either sync switch discards pending sessions.")
+                text: qsTr("Turning off account or reading time sync discards pending sessions.")
             }
             Paragraph {
                 objectName: "sessionStatus"
@@ -221,6 +218,7 @@ InfoPage {
         }
         Paragraph {
             objectName: "syncMessage"
+            visible: page.stateCode !== "idle" || page.entries.length > 0
             text: page.statusMessage()
         }
         Paragraph {
@@ -273,8 +271,9 @@ InfoPage {
             onClicked: page.backend.syncLogging = !checked
         }
         Paragraph {
+            visible: page.backend.syncLogging
             size: Units.bodySmall
-            text: qsTr("When enabled, sync diagnostics are saved in pbookorbit-sync.log at the root of the device storage.")
+            text: qsTr("pbookorbit-sync.log is in the root of device storage.")
         }
         Column {
             visible: page.syncing
@@ -287,8 +286,8 @@ InfoPage {
                 text: qsTr("EPUBs on this device")
             }
             Paragraph {
-                text: books.count ? qsTr("Select a book to compare positions without sending progress.")
-                                  : qsTr("No EPUBs on this device.")
+                visible: !books.count
+                text: qsTr("No EPUBs on this device.")
             }
             Row {
                 id: navigation

@@ -205,7 +205,9 @@ After separate account consent, `POST /books/files/:fileId/sessions`
 sends a stable `sessionId`, ISO timestamps `startedAt` and `endedAt`,
 integer `durationSeconds`, `sessionType` set to `read`, positive
 `progressDelta` in percentage points and `endProgress` on a 0–100 scale.
-The client omits the optional source. BookOrbit defaults it to `web`.
+BookOrbit accepts only `ios`, `watchos` and `android` as explicit client sources.
+PBookOrbit omits `source`, so BookOrbit defaults it to `web`. The device
+label sent at sign-in belongs to the login session.
 Retries use the original session ID. A 204 response can also indicate a
 duplicate. To check the reading log use `GET /books/:bookId/sessions`
 with the book ID. The position and session endpoints are independent.

@@ -14,7 +14,7 @@ const QByteArray Handler = "pbo-epub.app";
 struct Setup {
     explicit Setup(const QString &root)
         : config(root + "/system/config"), file(config + "/extensions.cfg"),
-          state(config + "/.pbo-epub-v25"), lock(config + "/.pbo-epub-lock")
+          state(config + "/.pbo-epub"), lock(config + "/.pbo-epub-lock")
     {
     }
 
@@ -65,7 +65,7 @@ QString replaceFile(const QString &path, const QByteArray *expected, const QByte
     return file.commit() ? QString() : QString("error");
 }
 
-// Match the V25 shell starter exactly. Only insert into the fourth field,
+// Only insert into the fourth field,
 // leaving the other bytes and line endings untouched.
 QString rewrite(const QByteArray &input, QByteArray &output)
 {
@@ -156,7 +156,7 @@ bool managedHandler(const QByteArray &bytes)
     if (at > 0 && bytes.at(at - 1) == '\n' && bytes.startsWith("#!/bin/sh\n"))
         return bytes.mid(at) == stamp + digest(bytes.left(at)) + '\n';
 
-    // Exact bytes from the pre-bundling release archives, V25/26 to V29.2.
+    // Only replace unsigned starters with known fingerprints.
     static const QList<QByteArray> legacy{
         "93d7b0862ed352ee7d91eb7e14a960cb70402ca74fbaf1184f55c42c0dfe3e6c",
         "1286d13bc4a0218c255aac1bf9e800de4ee809763a18a0f73611b26756add4d2",

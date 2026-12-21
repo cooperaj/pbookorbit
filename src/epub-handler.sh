@@ -8,7 +8,7 @@ log=/mnt/ext1/pbo-epub-start.log
 dialog=
 mark() {
     if [ ! -L "$log" ]; then
-        echo "V44 $(date '+%Y-%m-%d %H:%M:%S') ${dialog:+$dialog }$1" >"$log" || :
+        echo "$(date '+%Y-%m-%d %H:%M:%S') ${dialog:+$dialog }$1" >"$log" || :
     fi
 }
 

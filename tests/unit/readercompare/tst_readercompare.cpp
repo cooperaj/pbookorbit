@@ -69,8 +69,8 @@ private slots:
         sync.read = [&](const QString &path) { selected = path; return row; };
         sync.startBackground(file);
         QVERIFY(!sync.enabled);
-        db.setFlag("reading-progress-v1/" + owner, true);
-        db.setFlag("reading-sessions-v1/" + owner, true);
+        db.setFlag("reading-progress/" + owner, true);
+        db.setFlag("reading-sessions/" + owner, true);
         sync.startBackground(dir.filePath("other.epub"));
         QVERIFY(sync.enabled);
         QVERIFY(selected.isEmpty());
@@ -110,8 +110,8 @@ private slots:
         db.saveBook(2, {{"title", "Test"}});
         db.addBookFile(2, file);
         db.recordEpubSource(file, owner, 11);
-        db.setFlag("reading-progress-v1/" + owner, true);
-        db.setFlag("reading-sessions-v1/" + owner, true);
+        db.setFlag("reading-progress/" + owner, true);
+        db.setFlag("reading-sessions/" + owner, true);
         ProgressSync sync(nullptr, &session, &db, [owner] { return owner; });
         readerdevice::Snapshot row{"default", "epubcfi(/6/2!/4/2/3:0)", true, true, 0};
         row.utcMs = 1797700000000;
@@ -228,7 +228,7 @@ private slots:
         restored.setReaderDeviceForTest(sample);
         QTRY_COMPARE(restored.syncStatus(), QString("same"));
         const auto firstFile = db.bookFiles(1).first();
-        QTRY_COMPARE(db.readerCheck(firstFile, "reading-progress-v1", "default").value("base").toString(), a);
+        QTRY_COMPARE(db.readerCheck(firstFile, "reading-progress", "default").value("base").toString(), a);
         QCOMPARE(restored.syncLocal(), b);
         QCOMPARE(restored.syncBooks().size(), 2);
         restored.scanForTest({{firstFile, "externally opened"}});
@@ -318,7 +318,7 @@ private slots:
         downloads.syncNow();
         QTRY_COMPARE(downloads.syncStatus(), QString("local"));
         QCOMPARE(downloads.epubFileId(2, file), 11);
-        QVERIFY(db.readerCheck(file, "reading-progress-v1", snapshot.profile).isEmpty());
+        QVERIFY(db.readerCheck(file, "reading-progress", snapshot.profile).isEmpty());
         for (const auto &request : server.requests())
             if (request.toMap().value("path") == progress)
                 QCOMPARE(request.toMap().value("method").toString(), "GET");
@@ -430,10 +430,10 @@ private:
             if (jump) {
                 const auto filePath = db.bookFiles(2).first();
                 const QString target = "epubcfi(/6/4!/4/2/1:3)";
-                auto state = db.readerCheck(filePath, "reading-progress-v1", row.profile);
+                auto state = db.readerCheck(filePath, "reading-progress", row.profile);
                 state.insert("jumpFrom", row.position);
                 state.insert("base", target);
-                QVERIFY(db.saveReaderCheck(filePath, "reading-progress-v1", row.profile, state));
+                QVERIFY(db.saveReaderCheck(filePath, "reading-progress", row.profile, state));
                 server.respondJson("GET", "/api/v1/books/files/11/progress", 200,
                                    QVariantMap{{"cfi", target}, {"percentage", 80}});
                 row.active = true;
@@ -620,7 +620,7 @@ private slots:
         const auto devicePath = db.bookFiles(2).first();
         downloads.syncSelect(devicePath);
         QTRY_COMPARE(downloads.syncStatus(), QString("unbased"));
-        QVERIFY(db.readerCheck(devicePath, "reading-progress-v1", "default").isEmpty());
+        QVERIFY(db.readerCheck(devicePath, "reading-progress", "default").isEmpty());
         QVERIFY(downloads.open(2));
         QTRY_COMPARE(downloads.syncStatus(), QString("unbased"));
         QVERIFY(downloads.syncCanOpenServer());
@@ -745,10 +745,10 @@ private:
                 // The firmware is still at A after accepting B.
                 // A later web target C must be offered against B, and real
                 // reading beyond B must still be eligible for a POST.
-                auto state = db.readerCheck(devicePath, "reading-progress-v1", row.profile);
+                auto state = db.readerCheck(devicePath, "reading-progress", row.profile);
                 state.insert("jumpFrom", a);
                 state.insert("base", b);
-                QVERIFY(db.saveReaderCheck(devicePath, "reading-progress-v1", row.profile, state));
+                QVERIFY(db.saveReaderCheck(devicePath, "reading-progress", row.profile, state));
                 compare(a, c, 100);
                 QTRY_COMPARE(sync->status, "server");
                 QCOMPARE(sync->local.cfi, b);
@@ -771,6 +771,8 @@ private:
                 };
                 row.active = row.reader = true;
                 row.suspendMs = 0;
+                if (notice)
+                    row.utcMs = row.awakeMs = 10000;
                 sync->sampleForTest();
                 QTRY_COMPARE(sync->status, "same");
                 QCOMPARE(prompts, 0);
@@ -782,6 +784,18 @@ private:
                         done = cb;
                         return [&] { ++dismissals; };
                     };
+                    // Returning to the reader after a gap is also silent.
+                    row.active = false;
+                    row.utcMs += 20000;
+                    row.awakeMs += 20000;
+                    sync->sampleForTest();
+                    QTRY_COMPARE(sync->status, "same");
+                    row.active = true;
+                    sync->sampleForTest();
+                    QCOMPARE(checks, 0);
+                    QTRY_COMPARE(sync->status, "same");
+                    QCOMPARE(prompts, 0);
+
                     progress(b);
                     row.suspendMs += 2000;
                     sync->sampleForTest();
@@ -819,6 +833,17 @@ private:
                     QTRY_COMPARE(sync->status, "same");
                     QCOMPARE(prompts, 1);
                     QCOMPARE(checks, 4);
+
+                    // A delayed sample during the same reading period must
+                    // neither cover the page nor start another request.
+                    const auto requests = server.requests().size();
+                    row.utcMs += 20000;
+                    row.awakeMs += 20000;
+                    sync->sampleForTest();
+                    QCOMPARE(checks, 4);
+                    QCOMPARE(sync->status, "same");
+                    QCOMPARE(server.requests().size(), requests);
+
                     // The Wi-Fi interface may still be down when the wake
                     // sample arrives. Keep the same check across reconnect.
                     progress(b);
@@ -890,7 +915,7 @@ private:
                 QTRY_COMPARE(sync->status, "server");
                 QCOMPARE(prompts, 1);
                 const auto state = [&] {
-                    return db.readerCheck(devicePath, "reading-progress-v1", "default");
+                    return db.readerCheck(devicePath, "reading-progress", "default");
                 };
                 QVERIFY(state().value("sessionConflict").toBool());
                 row.suspendMs += 2000;
@@ -1074,7 +1099,7 @@ private:
             QTRY_COMPARE(sync->status, "pending");
             sync->check();
             QTRY_COMPARE(sync->status, "same");
-            QCOMPARE(db.readerCheck(devicePath, "reading-progress-v1", "default").value("jumpFrom").toString(), c);
+            QCOMPARE(db.readerCheck(devicePath, "reading-progress", "default").value("jumpFrom").toString(), c);
             QCOMPARE(sync->local.cfi, b);
             row.utcMs = 1797700000000;
             row.awakeMs = 10000;
@@ -1119,7 +1144,7 @@ private:
             QCOMPARE(countPath(url) - progressBefore, 2);
             QVERIFY(back.remove()); // shell timed out, no receipt
             QTRY_COMPARE(sync->status, "server");
-            QCOMPARE(db.readerCheck(devicePath, "reading-progress-v1", "default").value("base").toString(), b);
+            QCOMPARE(db.readerCheck(devicePath, "reading-progress", "default").value("base").toString(), b);
             QVERIFY(!QFile::exists(back.filePath("choosing")));
             for (const auto &request : server.requests())
                 if (request.toMap().value("path") == url)
@@ -1135,7 +1160,7 @@ private:
             // The reader is released before the POST finishes. The fake
             // server still returns A, so the conflict must remain held.
             QTRY_COMPARE(sync->status, "error");
-            QVERIFY(db.readerCheck(devicePath, "reading-progress-v1", "default")
+            QVERIFY(db.readerCheck(devicePath, "reading-progress", "default")
                         .value("sessionConflict").toBool());
             int posts = 0;
             for (const auto &request : server.requests())
@@ -1146,7 +1171,7 @@ private:
         }
         downloads.syncSelect(devicePath);
         QTRY_COMPARE(downloads.syncStatus(), QString("unbased"));
-        QVERIFY(db.readerCheck(devicePath, "reading-progress-v1", "default").isEmpty());
+        QVERIFY(db.readerCheck(devicePath, "reading-progress", "default").isEmpty());
         QVERIFY(downloads.open(2));
         QTRY_COMPARE(downloads.syncStatus(), QString("unbased"));
         QVERIFY(downloads.syncCanOpenServer());

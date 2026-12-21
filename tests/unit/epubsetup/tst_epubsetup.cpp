@@ -12,7 +12,7 @@ struct Device {
     EpubSetup setup{root.path()};
     QString config = root.filePath("system/config");
     QString file = config + "/extensions.cfg";
-    QString state = config + "/.pbo-epub-v25";
+    QString state = config + "/.pbo-epub";
     QString handler = root.filePath("system/bin/pbo-epub.app");
 
     Device()

@@ -31,7 +31,7 @@ reading time from a period when it was stopped.
 | Event | Behaviour |
 | --- | --- |
 | Open an EPUB | A verified change on BookOrbit alone can be applied before the reader opens. If both sides changed or the baseline is uncertain, choose a position. Offline or on timeout the book opens locally. |
-| Wake with a book open | A cancellable check appears over the page if needed. A different web position prompts for a choice. Choosing BookOrbit closes the book and reopens it at that location. |
+| Wake with a book open | The cancellable check appears at most once per detected wake, with the reader active. A gap between samples alone does not trigger a check. A different web position prompts for a choice. Choosing BookOrbit closes the book and reopens it at that location. |
 | Cancel the check | The current result is ignored. The next wake can check again. The shared network session stays available. |
 | Turn pages, switch tasks or close the book | The client observes saved positions. The reader may defer writing them until it loses focus. A newer eligible device position can be sent and verified. |
 | Close the cover | Suspension can stop timers and Wi-Fi before any upload. Leave the device awake after reopening to allow another check. |
@@ -50,7 +50,7 @@ PocketBook profile before replacing any file. Keep a backup of local books
 and notes. If startup reports a modified file, inspect the existing
 association and backup before making changes. PBookOrbit preserves
 unrecognised changes. The device-wide switch controls the EPUB entry in
-`system/config/extensions.cfg`. Its backup is in `system/config/.pbo-epub-v25`.
+`system/config/extensions.cfg`. Its backup is in `system/config/.pbo-epub`.
 Keep these files together. Open the app after an update to refresh its
 managed starter. A modified starter requires manual review.
 

@@ -17,11 +17,14 @@ network requests. The starter can fall back to a normal native launch.
 An explicit position bypasses the normal comparison to avoid recursion.
 Read firmware databases in read-only mode.
 
-On wake, show a cancellable check over the book. Reuse the target the
-user selected. Give focus back to the reader before closing the matching
-task. Verify closure and foreground ownership before reopening. For
-either return code 0 or 1, require the matching book task and subtask in
-the foreground. Retain the last device value and the accepted target
+Show the cancellable check at most once per wake, only when the suspend
+counter advances with the reader active. A delayed sample alone starts no
+check. Focus changes and reconnects can still sync in the background.
+
+Reuse the target the user selected. Give focus back to the reader before
+closing the matching task. Verify closure and foreground ownership
+before reopening. For either return code 0 or 1, require the matching
+book task and subtask in the foreground. Retain the last device value and the accepted target
 until the reader saves a different position. A later web change must
 still reach the choice dialog.
 

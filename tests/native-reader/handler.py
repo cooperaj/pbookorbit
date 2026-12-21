@@ -93,7 +93,7 @@ cp "$RESPONSE" "$3/temp" && mv "$3/temp" "$3/result"
             args += ['-force_read_position', position]
         self.assertEqual((self.root / 'reader.log').read_text().splitlines(), args + list(extra) + ['-blink'])
         status = (self.root / 'start.log').read_text().strip()
-        self.assertTrue(status.startswith('V44 '))
+        self.assertRegex(status, r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ')
         self.assertNotIn(str(self.root), status)
         self.assertNotIn(str(self.book), status)
         self.assertNotIn('epubcfi', status)

@@ -1,5 +1,12 @@
 # How the code fits together
 
+## Startup
+
+On the device, `main.cpp` routes EPUB requests before creating the Qt window.
+`core/readerservice.cpp` handles background sync and forwards requests to
+the process that owns the session. `ui/readerdialog.cpp` runs the separate
+InkView task for progress checks and position choices.
+
 ## Objects QML can see
 
 `main.cpp` builds the long-lived objects and gives them to QML as context properties.

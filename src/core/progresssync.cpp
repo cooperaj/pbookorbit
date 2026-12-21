@@ -16,7 +16,7 @@
 #include <inkview.h>
 
 namespace {
-const QString space = "reading-progress-v1";
+const QString space = "reading-progress";
 QString setting(const QString &owner) { return space + "/" + owner; }
 bool choice(const QString &state)
 {
@@ -114,7 +114,7 @@ void ProgressSync::trace(const QString &event) const
     QFile file(FLASHDIR "/pbookorbit-sync.log");
     if (QFileInfo(file).isSymLink())
         return;
-    const auto line = QString("%1 v44 book=%2 file=%3 %4\n")
+    const auto line = QString("%1 book=%2 file=%3 %4\n")
         .arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs))
         .arg(bookId).arg(fileId).arg(event).toUtf8();
     if (file.open(QIODevice::WriteOnly | (file.size() + line.size() > 256 * 1024
@@ -579,8 +579,7 @@ void ProgressSync::observe()
     const bool wake = last.suspendMs >= 0 && row.suspendMs - last.suspendMs > 500;
     const bool left = (last.active && !row.active) || (last.reader && !row.reader);
     const bool changedPosition = row.position != last.position || row.profile != last.profile;
-    const bool gap = last.utcMs >= 0 && row.utcMs - last.utcMs > 15000;
-    if (wake || gap || changedPosition || row.reader != last.reader)
+    if (wake || changedPosition || row.reader != last.reader)
         cancelledWake = false;
     const bool retry = !cancelledWake && !connected && online() && status != "unsupported";
     const bool task = row.reader != last.reader;
@@ -590,9 +589,6 @@ void ProgressSync::observe()
     // foreground event. Ask once on the next active sample, never in a loop.
     const bool retryChoice = row.reader && row.active && saved.contains("wakeRetry")
         && lastWakeTarget.isEmpty() && !busy && !wakeDialog && launchDir.isEmpty() && online();
-    // Some firmware resumes a frozen foreground task without updating the
-    // suspend counter. A long observation gap also warrants a fresh check.
-    const bool wakeBecameActive = returning && wakePending;
     if (!row.reader || row.profile != last.profile) {
         if (dismissCheck) {
             clearWakeCheck();
@@ -600,14 +596,16 @@ void ProgressSync::observe()
             busy = repeat = false;
         }
         wakePending = false;
-    } else if (!wakeDialog && launchDir.isEmpty() && (retryChoice || wake || gap || returning || (retry && row.active))) {
-        if (!wakePending || wake || gap || returning)
+    } else if (!wakeDialog && launchDir.isEmpty() && (retryChoice || wake || returning || (retry && row.active))) {
+        if (!wakePending || wake || returning)
             wakeRetries = wakeSkipSamples = 0;
         wakePending = true;
-        if (wake || gap)
+        if (wake)
             lastWakeTarget.clear();
     }
-    if (wakePending && row.active && (wake || gap || wakeBecameActive)
+
+    // Show the check only on the sample that detected the wake.
+    if (wakePending && row.active && wake
             && !cancelledWake && !retryChoice && !busy && launchDir.isEmpty())
         beginWakeCheck();
     const auto oldIssue = last.issue;
@@ -641,10 +639,10 @@ void ProgressSync::observe()
             session->goOnline();
         }
     }
-    if (retryChoice || retry || wake || gap || resumed || left || changedPosition || task || row.issue != oldIssue) {
+    if (retryChoice || retry || wake || resumed || left || changedPosition || task || row.issue != oldIssue) {
         trace(QString("observe left=%1 reconnect=%2 wake=%3 positionChanged=%4 taskChanged=%5")
             .arg(left).arg(retry).arg(wake).arg(changedPosition).arg(task));
-        if (retryChoice || left || retry || wake || gap || resumed)
+        if (retryChoice || left || retry || wake || resumed)
             check();
         else
             settle.start();
@@ -870,7 +868,7 @@ void ProgressSync::check(Action action)
     }
     hash = bookFileHash(path);
     saved = db->readerCheck(path, space, profile);
-    // Migrate a conflict stored by a pre-V31 client before marking pending.
+    // Preserve an unresolved conflict before marking pending.
     if (saved.value("status") == "conflict" || saved.value("status") == "unbased")
         saved.insert("sessionConflict", true);
     if (hash.isEmpty() || (!saved.value("hash").toString().isEmpty() && saved.value("hash") != hash)) {

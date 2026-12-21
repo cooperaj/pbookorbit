@@ -127,11 +127,13 @@ UiTestCase {
         root.backend.syncLocal = ""
         root.backend.syncRemote = ""
         expectText("No EPUBs on this device.")
+        expectNoText("Select an EPUB to compare positions.")
         root.backend.syncBooks = [
             {title: "Kafka", path: "/Books/K.epub", status: "same", selected: true, bookId: 1},
             {title: "Other", path: "/Books/O.epub", status: "unlinked", selected: false, bookId: 2}
         ]
         expectNoText("No EPUBs on this device.")
+        expectText("Select an EPUB to compare positions.")
         expectText("Selected · Positions match")
         expectText(/^No matching BookOrbit file/)
         tapText("Other")
@@ -168,13 +170,14 @@ UiTestCase {
         const toggle = find("syncSessions")
         verify(toggle.visible)
         verify(!toggle.checked)
-        expectText(/source as web.*discards pending sessions/)
+        expectNoText(/discards pending sessions/)
         verify(!find("sessionStatus").visible)
         tap("syncSessions")
         expectText("Waiting for a reading session · Pending 0")
         verify(!find("retrySessions").visible)
         root.backend.syncSessionStatus = "position"
         root.backend.syncSessionCount = 1
+        expectText(/discards pending sessions/)
         expectText("Reading time saved. Waiting for the reader to save the position. · Pending 1")
         root.backend.syncSessionStatus = "conflict"
         expectText(/Reading time saved on this device.*Resolve the position conflict/)
@@ -190,6 +193,7 @@ UiTestCase {
         verify(!find("retrySessions").enabled)
         root.backend.syncSessionStatus = "sent"
         root.backend.syncSessionCount = 0
+        expectNoText(/discards pending sessions/)
         expectText("Reading time sent · Last session 15 s · Pending 0")
         root.backend.syncSessionStatus = "no-progress"
         expectText("Session skipped. No confirmed progress. · Last session 15 s · Pending 0")
@@ -199,12 +203,13 @@ UiTestCase {
         verify(root.backend.syncEnabled)
         root.backend.syncEnabled = false
         verify(!toggle.visible)
-        expectNoText(/source as web/)
+        expectNoText(/discards pending sessions/)
     }
 
     function test_deviceStartupIndependentOfAccount() {
         root.backend.syncEnabled = false
         const toggle = find("epubStartup")
+        verify(!find("epubStartupInfo").visible)
         verify(toggle.visible && toggle.enabled && !toggle.checked)
         tap("epubStartup")
         verify(toggle.checked)
@@ -247,8 +252,9 @@ UiTestCase {
 
     function test_loggingIsIndependentOfSync() {
         root.backend.syncEnabled = false
-        expectText(/pbookorbit-sync.log/)
+        expectNoText(/pbookorbit-sync.log/)
         tap("syncLogging")
+        expectText(/pbookorbit-sync.log/)
         verify(root.backend.syncLogging)
         verify(!root.backend.syncEnabled)
         tap("syncLogging")

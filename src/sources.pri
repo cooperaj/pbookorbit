@@ -1,4 +1,4 @@
-# Everything but main.cpp, shared by the app and the tests' appcore library. Paths are
+# Code shared by the app and the tests' appcore library. Paths are
 # relative to this file, so it works from either .pro.
 SOURCES += \
     $$PWD/core/bookfinder.cpp \

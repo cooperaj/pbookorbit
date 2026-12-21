@@ -24,7 +24,7 @@ bool discardable(const QVariantMap &data)
                                   data.value("startPosition").toString());
 }
 
-QString preference(const QString &owner) { return "reading-sessions-v1/" + owner; }
+QString preference(const QString &owner) { return "reading-sessions/" + owner; }
 }
 
 void ProgressSync::resetSessions()

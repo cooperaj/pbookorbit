@@ -11,6 +11,17 @@ sentences, under the first sentence of its opening comment. A test's name is the
 it's listed as, so `test_failedDownloadCanBeTriedAgain` reads "Failed download can be
 tried again".
 
+For a shorter run, choose a suite. A plain `make test` always runs everything.
+
+| Command | Tests |
+| --- | --- |
+| `make test SUITE=fast` | C++ except the longer reader comparison tests |
+| `make test SUITE=unit` | All C++ tests |
+| `make test SUITE=readercompare` | Reader comparison only. Any folder name under `tests/unit/` works. |
+| `make test SUITE=qml` | All QML tests |
+
+The kit still builds the PC app and the shared test library.
+
 ## What's where
 
 | Folder | Holds |
@@ -23,7 +34,7 @@ tried again".
 | `tests/fixtures/` | The JSON and files the fake server replies with |
 | `tests/fixtures/editions/` | Books with linked editions, written by its `make.py`, with `routes.json` for `fakeServer.respondFrom()` |
 | `tests/drive/` | The fake server as a program, and the drive script for `make drive` |
-| `tests/appcore/` | Everything in `src/sources.pri`, the app without `main.cpp`, as a static library the tests link against |
+| `tests/appcore/` | Shared code in `src/sources.pri` as a static library. Device startup and InkView dialogs are built separately. |
 
 In a C++ test every private slot is a test, a `<test>_data()` slot makes it data-driven,
 and `QSignalSpy` records signals. QML tests use Qt Quick Test: every `tst_*.qml` under
