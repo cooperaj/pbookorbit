@@ -14,6 +14,8 @@ QtObject {
     property var detailsById: ({})
     // The ids asked for, so none is asked for twice
     property var requested: ({})
+    // Whether a request for one of them failed, with nothing saved to show instead
+    property bool failed: false
 
     readonly property var ownDetails: detailsById[book.id]
     // Whether the editions are known: the row's own details are in
@@ -32,11 +34,12 @@ QtObject {
     function reset() {
         detailsById = {}
         requested = {}
+        failed = false
     }
 
     // Asks for an edition's details, unless they're in or on their way
     function load(bookId) {
-        if (bookId === undefined || detailsById[bookId] !== undefined || requested[bookId])
+        if (bookId === undefined || bookId < 0 || detailsById[bookId] !== undefined || requested[bookId])
             return
         const asked = Object.assign({}, requested)
         asked[bookId] = true
@@ -47,6 +50,11 @@ QtObject {
     // Asks for the row's own details, which put its editions in order
     function loadEditions() {
         load(book.id)
+    }
+
+    // An edition's label (see Books.editions()), or "" until the editions are known
+    function label(bookId) {
+        return (editions.find(e => e.bookId === bookId) || {label: ""}).label
     }
 
     // A kind's editions ("ebook" or "audiobook"), in BookOrbit's order
@@ -88,8 +96,13 @@ QtObject {
         target: bookOrbit.details
         function onBookDetails(bookId, details) {
             const ids = model.book.editionIds || [model.book.id]
-            if (ids.indexOf(bookId) < 0 || details === undefined || Object.keys(details).length === 0)
+            if (ids.indexOf(bookId) < 0)
                 return
+            if (details === undefined || Object.keys(details).length === 0) {
+                if (model.requested[bookId])
+                    model.failed = true
+                return
+            }
             const loaded = Object.assign({}, model.detailsById)
             loaded[bookId] = details
             model.detailsById = loaded

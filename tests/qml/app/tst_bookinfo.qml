@@ -429,4 +429,20 @@ AppTestCase {
         verify(field(info, "fileField").endsWith("Books/Der Wüstenplanet.epub"))
         compare(asked("/api/v1/books/43"), 1)
     }
+
+    // Its files are known from the details the page has, so the dialog asks for nothing
+    function test_downloadTheEditionShown() {
+        openEditions()
+        bookRow("Dune")
+        root.openBooksOf("series", ["Dune"])
+        const info = openInfo("Dune", "booksOfList")
+        tap("audiobookHalf", info)
+        tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
+        const before = fakeServer.requests.length
+
+        tap("download", chooseAction(info))
+
+        expectText("Download MP3, 581.7 MB to the Audio Books folder and open it?\n\n8.0 GB free")
+        compare(fakeServer.requests.length, before, "no request")
+    }
 }

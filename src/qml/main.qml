@@ -63,7 +63,7 @@ Window {
         if (onDevice !== undefined)
             bookOpened(downloads.open(onDevice))
         else
-            downloadDialog.show(book, Books.knownVersions(book))
+            downloadDialog.show(book)
     }
 
     // Opens target (see Books.openWithTarget) in app, downloading it first if needed
@@ -71,7 +71,7 @@ Window {
         if (target.option === undefined)
             bookOpened(downloads.openWith(target.bookId, target.format, app.app))
         else
-            downloadDialog.show(target.option.book, [target.option], app)
+            downloadDialog.show(target.option.book || target.book, [target.option], app)
     }
 
     // Opening a book ends a search, closing the pages opened from it

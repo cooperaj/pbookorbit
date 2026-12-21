@@ -30,12 +30,6 @@ function records(book) {
                           .filter(record => record !== undefined)
 }
 
-// The book's versions whose file is known. The others, from linked editions, need their
-// edition's details first.
-function knownVersions(book) {
-    return (book.variants || []).filter(v => v.fileId !== undefined)
-}
-
 // The first of the book's records with a file on the device, or undefined
 function recordOnDevice(book, downloads) {
     return recordIds(book).find(id => downloads.isOnDevice(id))
@@ -48,10 +42,11 @@ function versionOnDevice(version, downloads) {
                         : downloads.isOnDevice(version.bookId)
 }
 
-// The versions a download could fetch: the book's known versions, or else the file
-// Downloads would pick, as a version with no kind. Empty if the book has no file.
+// The versions a download could fetch: the book's versions, those still to be looked up
+// included (see DownloadDialog), or else the file Downloads would pick, as a version with
+// no kind. Empty if the book has no file.
 function versions(book, downloads) {
-    const variants = knownVersions(book)
+    const variants = book.variants || []
     if (variants.length > 0 || book.id === undefined)
         return variants
     const file = downloads.fileToDownload(book)
@@ -82,7 +77,7 @@ function kindsOnDevice(book, downloads) {
 }
 
 // What Open with opens: {bookId, format, apps} for a file on the device in a format the
-// system has apps for, else the same plus option, a version to download first. Only
+// system has apps for, else the same plus option, a version to download first, and book. Only
 // versions not already on the device are offered for download. With a kind, only that
 // version counts. null if there's nothing to open.
 function openWithTarget(book, downloads, kind) {
@@ -102,7 +97,7 @@ function openWithTarget(book, downloads, kind) {
     for (const version of offered) {
         const apps = versionOnDevice(version, downloads) ? [] : downloads.appsFor(version.format)
         if (apps.length > 0)
-            return { bookId: version.bookId, format: version.format, apps: apps, option: version }
+            return { bookId: version.bookId, format: version.format, apps: apps, option: version, book: book }
     }
     return null
 }

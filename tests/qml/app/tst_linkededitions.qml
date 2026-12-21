@@ -140,4 +140,85 @@ AppTestCase {
     function test_offlineTheLeadEditionShowsWhenNoneWasOpened() {
         compare(openOfflineWithDune({}).id, 41)
     }
+
+    function gets(path) {
+        return fakeServer.requests.filter(r => r.path === path && r.method === "GET").length
+    }
+
+    function dune(id, file) {
+        return {id: id, title: "Dune", authors: ["Frank Herbert"], file: file}
+    }
+
+    // Dungeon Crawler Carl's audiobook is another edition, whose file comes with its details
+    function test_aKindOnlyAnotherEditionHasDownloadsFromIt() {
+        openEditions()
+
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+
+        expectText("Download the ebook (EPUB, 1.9 MB) or the audiobook (M4B, 476.8 MB) and open it?\n\n8.0 GB free")
+        tapText("Audiobook")
+        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
+        compare(gets("/api/v1/books/21"), 1)
+        compare(gets("/api/v1/books/20"), 0, "not the row's own, with one edition of each kind")
+    }
+
+    // In a list of every library Dune has two audiobooks. The first in BookOrbit's order is
+    // offered, named, as is the ebook.
+    function test_aKindWithSeveralEditionsOffersTheFirst() {
+        openEditions()
+        bookRow("Dune")
+        root.openBooksOf("series", ["Dune"])
+
+        mouseClick(bookRow("Dune", "booksOfList"))
+
+        expectText("Download the ebook (Chilton Books · 1965, EPUB, 1.9 MB) or the audiobook (Full Cast, MP3, 581.7 MB)"
+                   + " and open it?\n\n8.0 GB free")
+        tapText("Audiobook")
+        expectOpenedInPlayer(".mp3")
+        compare(gets("/api/v1/books/1"), 1, "the row's own, to put them in order")
+        compare(gets("/api/v1/books/44"), 1, "not again once it's downloaded")
+        compare(gets("/api/v1/books/40"), 0)
+    }
+
+    // A press before the edition's details are in waits for them
+    function test_aPressWaitsForTheEditionsFile() {
+        openEditions()
+        fakeServer.hold("GET", "/api/v1/books/21")
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+        tapText("Audiobook")
+        verify(find("downloadDialog").visible, "it waits")
+
+        fakeServer.release("GET", "/api/v1/books/21")
+
+        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
+    }
+
+    function test_anEditionThatCantBeLookedUpSaysSo() {
+        openEditions()
+        fakeServer.respondJson("GET", "/api/v1/books/21", 500, {})
+
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+
+        expectText("Couldn't get the book's files from the server.")
+        tapText("Close")
+    }
+
+    // Tapping a book opens whichever of its editions is on the device
+    function test_aTapOpensAnotherEditionOnTheDevice() {
+        openEditions({books: [dune(43, "Der Wüstenplanet.epub")]})
+
+        mouseClick(bookRow("Dune"))
+
+        expectOpenedInReader("/Books/Der Wüstenplanet.epub")
+    }
+
+    // Deleting from the list deletes the row's editions on the device
+    function test_deleteFromTheListDeletesEveryEdition() {
+        openEditions({books: [dune(1, "Dune.epub"), dune(42, "Dune.pdf")]})
+
+        tapText("Delete", holdBook("Dune"))
+        tapText("Yes", find("deleteDialog"))
+
+        compare(testApp.filesIn("Books"), [])
+    }
 }

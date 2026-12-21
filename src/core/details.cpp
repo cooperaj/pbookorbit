@@ -21,6 +21,12 @@ void Details::loadBook(int bookId)
         [this, bookId](const QByteArray &data) {
             const QVariantMap details = QJsonDocument::fromJson(data).object().toVariantMap();
             m_database->saveBookDetails(bookId, details);
+
+            m_recentBooks.removeIf([bookId](const auto &recent) { return recent.first == bookId; });
+            m_recentBooks.append({bookId, details});
+            if (m_recentBooks.size() > REMEMBERED_BOOKS)
+                m_recentBooks.removeFirst();
+
             emit bookDetails(bookId, details);
         },
         [this, bookId](int status, const QString &message) {
@@ -28,6 +34,18 @@ void Details::loadBook(int bookId)
                 diagnostics::log(QString("book %1 details: %2").arg(bookId).arg(message));
             emit bookDetails(bookId, m_database->bookDetails(bookId));
         });
+}
+
+void Details::saveDownloaded(int bookId)
+{
+    // Its details were fetched just before, to find its file, but couldn't be saved then
+    for (const auto &[id, details] : std::as_const(m_recentBooks)) {
+        if (id == bookId) {
+            m_database->saveBookDetails(bookId, details);
+            return;
+        }
+    }
+    loadBook(bookId);
 }
 
 void Details::loadAuthor(int authorId)

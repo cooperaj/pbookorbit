@@ -144,9 +144,27 @@ book_info_hail_mary() {
     stop
 }
 
+# The download dialog for Dungeon Crawler Carl, whose audiobook is another edition
+download_carl() {
+    start
+    tap 300 320 5
+    shot download-carl
+    stop
+}
+
+# The download dialog for Dune in a view of every library, with two audiobook editions
+download_dune() {
+    start
+    tap 390 790
+    tap 300 225
+    tap 300 230 5
+    shot download-dune
+    stop
+}
+
 screens=("$@")
 [ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info edition-menu book-info-audiobook book-info-carl
-                                        book-info-hail-mary audiobooks)
+                                        book-info-hail-mary download-carl download-dune audiobooks)
 for screen in "${screens[@]}"; do
     "${screen//-/_}"
 done

@@ -129,7 +129,7 @@ InfoPage {
     // The chosen version, as in DownloadDialog's options, or null if it has no file or it
     // isn't known yet
     readonly property var version: editions.version(editionId, kind)
-                                   || (!hasKinds && editionId === book.id ? Books.versions(book, downloads)[0] || null : null)
+                                   || (!hasKinds && editionId === book.id ? Books.versions(book, downloads).find(v => v.fileId !== undefined) || null : null)
     // GET /books/:id for the edition, once loaded
     readonly property var details: editions.detailsById[editionId] || ({})
     // The edition alone, as a book of its own record only, for Open with and Delete
