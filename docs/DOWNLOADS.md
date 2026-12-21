@@ -22,6 +22,14 @@ read. Given only the first track, the player would make a book of it alone (see 
 Deleting the book removes the folder once it's empty. Find books on this device reads a
 track's folder name as part of its name, so tracks match their book by title.
 
+A list row stands for a work, and offers each format its linked editions have. A list
+item only names an edition's formats, so the dialog fetches that edition's details
+(`BookEditions`) before it can give the size or download, and a press while they load
+waits for them. Where a kind is in several editions, the dialog takes the first in
+BookOrbit's order and names it ("Full Cast, MP3, 581.7 MB"). Book info downloads the
+edition it shows. Deleting from a list row deletes every downloaded edition of the work,
+and from Book info only the edition shown.
+
 ![A download from the dialog to the file, and what follows it](images/download.svg)
 
 ## Find books on this device

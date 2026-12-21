@@ -12,7 +12,7 @@ device plugged in, `sqlite3 <mount>/system/config/pbookorbit.db` opens it from a
 | `settings` | Key/value settings (below) |
 | `books` | BookOrbit books by id, as their list entry in JSON |
 | `book_files` | Files on the device (`path`) and their book (`book_id`), downloaded or found |
-| `book_details` | Those books' full details (`GET /books/:id`), saved when a book downloads and whenever its Book info page loads them |
+| `book_details` | Those books' full details (`GET /books/:id`), saved when a book downloads and whenever its Book info page loads them. `Details` remembers the last 10 books' details it fetched, so a download saves those without asking again |
 | `authors` | Authors by id, with the authors list's entry and their details (`GET /authors/:id`) as JSON, each saved when fetched |
 | `collections`, `collection_books` | The user's collections in order, and each one's book ids, newest first |
 | `list_cache` | What each list last showed |
@@ -60,7 +60,7 @@ sort and filter. The 20 most recently loaded books-of pages are kept.
 kind and id. The kinds are `series`, `collections` and `authors`, with `:<libraryId>` for
 one library's, since counts differ by library. Each entry has:
 
-- the count, with an ebook and audiobook of the same book counted once
+- the count, with a work's linked editions counted once
 - the formats and the cover versions
 - each book's formats, so a filtered list shows at once, before the lookups
 - a collection's authors, and an author's books' series (for their info page)
