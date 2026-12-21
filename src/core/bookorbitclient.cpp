@@ -14,6 +14,7 @@ BookOrbitClient::BookOrbitClient(Database *database, QObject *parent)
     , m_search(&m_session, database, &m_details)
     , m_booksOf(&m_session, database, &m_details)
     , m_collections(&m_session, database, &m_details, &m_groupDetails)
+    , m_favourites(&m_session, database, &m_collections)
     , m_series(&m_session, database, &m_details, &m_groupDetails)
     , m_authors(&m_session, database, &m_details, &m_groupDetails)
     , m_authorSeries(&m_session, database, &m_details, &m_groupDetails)
@@ -34,6 +35,7 @@ BookOrbitClient::BookOrbitClient(Database *database, QObject *parent)
             return;
         for (GroupList *groups : groupLists())
             groups->forgetLocalRows();
+        m_favourites.load();
     });
 }
 
@@ -43,6 +45,8 @@ void BookOrbitClient::start()
     if (m_session.signedIn()) {
         m_library.reload();
         m_theme.load();
+        if (m_session.online())
+            m_favourites.load();
     }
 }
 
@@ -58,6 +62,7 @@ void BookOrbitClient::clearLists()
 {
     m_database->clearCaches();
     m_groupDetails.clear();
+    m_favourites.clear();
     for (GroupList *groups : groupLists())
         groups->clear();
     for (PagedBookList *list : bookLists())

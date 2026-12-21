@@ -3,6 +3,7 @@
 #include "core/booklists.h"
 #include "core/bookrecords.h"
 #include "core/details.h"
+#include "core/favourites.h"
 #include "core/groupdetails.h"
 #include "core/grouplists.h"
 #include "core/listfilter.h"
@@ -31,6 +32,7 @@ class BookOrbitClient : public QObject
     Q_PROPERTY(SearchResults *search READ search CONSTANT)
     Q_PROPERTY(BooksOf *booksOf READ booksOf CONSTANT)
     Q_PROPERTY(CollectionList *collections READ collections CONSTANT)
+    Q_PROPERTY(Favourites *favourites READ favourites CONSTANT)
     Q_PROPERTY(SeriesList *series READ series CONSTANT)
     Q_PROPERTY(AuthorList *authors READ authors CONSTANT)
     Q_PROPERTY(AuthorSeriesList *authorSeries READ authorSeries CONSTANT)
@@ -48,6 +50,7 @@ public:
     SearchResults *search() { return &m_search; }
     BooksOf *booksOf() { return &m_booksOf; }
     CollectionList *collections() { return &m_collections; }
+    Favourites *favourites() { return &m_favourites; }
     SeriesList *series() { return &m_series; }
     AuthorList *authors() { return &m_authors; }
     AuthorSeriesList *authorSeries() { return &m_authorSeries; }
@@ -96,6 +99,7 @@ private:
     SearchResults m_search;
     BooksOf m_booksOf;
     CollectionList m_collections;
+    Favourites m_favourites;
     SeriesList m_series;
     AuthorList m_authors;
     AuthorSeriesList m_authorSeries;

@@ -63,6 +63,7 @@ void CollectionList::loadPage(int, int generation)
         });
         m_loaded = true;
         pageLoaded(false, {});
+        emit listed(entries);
     }, [this, generation](const QString &error) {
         if (generation == m_generation)
             setError(error);
@@ -80,61 +81,90 @@ bool CollectionList::isOwn(int collectionId) const
 
 void CollectionList::create(const QString &name)
 {
-    sendChange("create", "POST", "/collections",
+    sendChange("create", -1, "POST", "/collections",
                QJsonDocument(QJsonObject{{"name", name}, {"icon", NEW_COLLECTION_ICON}}),
                [this](const QVariantMap &collection) { m_database->addCollection(collection); });
 }
 
 void CollectionList::rename(int collectionId, const QString &name)
 {
-    sendChange("rename", "PATCH", QString("/collections/%1").arg(collectionId),
+    sendChange("rename", collectionId, "PATCH", QString("/collections/%1").arg(collectionId),
                QJsonDocument(QJsonObject{{"name", name}}));
 }
 
 void CollectionList::remove(int collectionId)
 {
-    sendChange("remove", "DELETE", QString("/collections/%1").arg(collectionId));
+    sendChange("remove", collectionId, "DELETE", QString("/collections/%1").arg(collectionId), {},
+               [this, collectionId](const QVariantMap &) { m_database->deleteCollection(collectionId); });
 }
 
 void CollectionList::addBook(const QVariantMap &collection, int bookId)
 {
+    m_session->request("POST", QString("/collections/%1/books").arg(collection.value("id").toInt()),
+        QJsonDocument(QJsonObject{{"bookIds", QJsonArray{bookId}}}),
+        [this, collection, bookId](const QByteArray &) { bookAdded(collection, bookId); },
+        [this](int status, const QString &message) { emit changeFailed("addBook", status, message); });
+}
+
+void CollectionList::bookAdded(const QVariantMap &collection, int bookId)
+{
+    // For offline, as its next lookup would save them, newest first
     const int collectionId = collection.value("id").toInt();
-    sendChange("addBook", "POST", QString("/collections/%1/books").arg(collectionId),
-               QJsonDocument(QJsonObject{{"bookIds", QJsonArray{bookId}}}),
-               [this, collection, collectionId, bookId](const QVariantMap &) {
-        // For offline, as its next lookup would save them, newest first
-        QVariantList saved = m_database->collectionBookIds(collectionId);
-        saved.removeAll(bookId);
-        saved.prepend(bookId);
-        m_database->transaction([&]() {
-            m_database->addCollection(collection);
-            m_database->saveCollectionBooks(collectionId, saved);
-        });
+    QVariantList saved = m_database->collectionBookIds(collectionId);
+    saved.removeAll(bookId);
+    saved.prepend(bookId);
+    m_database->transaction([&]() {
+        m_database->addCollection(collection);
+        m_database->saveCollectionBooks(collectionId, saved);
     });
+    emit booksSaved(collectionId, saved);
+    emit changeDone("addBook", collection);
 }
 
 void CollectionList::removeBooks(int collectionId, const QVariantList &bookIds)
 {
-    sendChange("removeBooks", "DELETE", QString("/collections/%1/books").arg(collectionId),
-               QJsonDocument(QJsonObject{{"bookIds", QJsonArray::fromVariantList(bookIds)}}),
-               [this, collectionId, bookIds](const QVariantMap &) {
-        QVariantList saved = m_database->collectionBookIds(collectionId);
-        for (const QVariant &id : bookIds)
-            saved.removeAll(id.toInt());
-        m_database->transaction([&]() { m_database->saveCollectionBooks(collectionId, saved); });
-    });
+    m_session->request("DELETE", QString("/collections/%1/books").arg(collectionId),
+        QJsonDocument(QJsonObject{{"bookIds", QJsonArray::fromVariantList(bookIds)}}),
+        [this, collectionId, bookIds](const QByteArray &data) {
+            QVariantList saved = m_database->collectionBookIds(collectionId);
+            for (const QVariant &id : bookIds)
+                saved.removeAll(id.toInt());
+            m_database->transaction([&]() { m_database->saveCollectionBooks(collectionId, saved); });
+            emit booksSaved(collectionId, saved);
+
+            const QVariantMap collection = QJsonDocument::fromJson(data).object().toVariantMap();
+            const QVariant left = collection.value("bookCount");
+            if (collectionId != m_deletedWhenEmpty || !left.isValid() || left.toInt() > 0) {
+                emit changeDone("removeBooks", collection);
+                return;
+            }
+
+            m_session->request("DELETE", QString("/collections/%1").arg(collectionId), QJsonDocument(),
+                [this, collectionId](const QByteArray &) {
+                    m_database->deleteCollection(collectionId);
+                    emit changeDone("remove", QVariantMap{{"id", collectionId}});
+                },
+                [this, collection](int status, const QString &message) {
+                    // The book still went
+                    diagnostics::log(QString("empty collection: %1 (%2)").arg(message).arg(status));
+                    emit changeDone("removeBooks", collection);
+                });
+        },
+        [this](int status, const QString &message) { emit changeFailed("removeBooks", status, message); });
 }
 
-void CollectionList::sendChange(const QString &change, const QByteArray &method, const QString &path,
-                                const QJsonDocument &body, std::function<void(const QVariantMap &)> onDone)
+void CollectionList::sendChange(const QString &change, int collectionId, const QByteArray &method,
+                                const QString &path, const QJsonDocument &body,
+                                std::function<void(const QVariantMap &)> onDone)
 {
     m_session->request(method, path, body,
-        [this, change, onDone](const QByteArray &data) {
-            // Empty for a deleted collection
-            const QVariantMap reply = QJsonDocument::fromJson(data).object().toVariantMap();
+        [this, change, collectionId, onDone](const QByteArray &data) {
+            QVariantMap collection = QJsonDocument::fromJson(data).object().toVariantMap();
+            if (collectionId >= 0)
+                collection.insert("id", collectionId);
             if (onDone)
-                onDone(reply);
-            emit changeDone(change, reply);
+                onDone(collection);
+            emit changeDone(change, collection);
         },
         [this, change](int status, const QString &message) {
             emit changeFailed(change, status, message);
@@ -220,6 +250,7 @@ void CollectionList::lookUpCollection(int collectionId, int page, int generation
                         m_database->saveCollectionBooks(collectionId, bookIds);
                         saveRowDetails(*row);
                     });
+                    emit booksSaved(collectionId, bookIds);
                 }
             }
             showLoaded();

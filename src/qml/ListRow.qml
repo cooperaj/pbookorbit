@@ -29,6 +29,8 @@ Item {
     property var formatsOnDevice: []
     property bool sectionStart: false
     property string sectionLabel
+    // A heart at the right of the title, for a favourite book
+    property bool favourite: false
     // The picture, filling the cover's space
     property alias picture: pictureBox.data
     property bool tappable: true
@@ -91,13 +93,23 @@ Item {
         height: row.height
 
         StyledText {
+            id: titleText
             objectName: "title"
             y: row.titleOnly ? Math.round((row.height - height) / 2) : row.titleBaseline - baselineOffset
-            width: parent.width
+            width: parent.width - (heart.visible ? heart.width + Units.dp(12) : 0)
             text: row.title
             size: Units.bodyLarge
             font.bold: true
             elide: Text.ElideRight
+        }
+        ThemeIcon {
+            id: heart
+            objectName: "heart"
+            visible: row.favourite
+            anchors.right: parent.right
+            anchors.rightMargin: formatRow.anchors.rightMargin
+            anchors.verticalCenter: titleText.verticalCenter
+            name: "favorite_icon"
         }
         StyledText {
             id: subtitle

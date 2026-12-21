@@ -98,6 +98,8 @@ public:
     void saveCollections(const QList<QVariantMap> &entries);
     // Adds one to the end, unless it's there
     void addCollection(const QVariantMap &entry);
+    // Deletes one, with its book ids
+    void deleteCollection(int collectionId);
     // A collection's book ids, newest first
     void saveCollectionBooks(int collectionId, const QVariantList &bookIds);
     struct Collection {

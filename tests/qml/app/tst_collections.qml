@@ -115,14 +115,14 @@ AppTestCase {
     function test_reloadedEachTimeTheTabOpens() {
         openCollections()
         tryVerify(() => rows() !== "", 5000)
-        compare(collectionRequests(), 1)
+        compare(collectionRequests(), 2, "for the list, and for the favourites at the start")
 
         tryVerify(() => bookRequests(2) === 1, 5000, "Classics' books are looked up")
 
         tap("LibraryTab")
         tap("CollectionsTab")
 
-        tryVerify(() => collectionRequests() === 2, 5000, "asked for again")
+        tryVerify(() => collectionRequests() === 3, 5000, "asked for again")
         tryVerify(() => bookRequests(2) === 2, 5000, "and the books of those in view")
     }
 
@@ -184,12 +184,13 @@ AppTestCase {
         openCollections()
         tryVerify(() => rows() === "Classics (2), Empty Shelf (0), Space Opera (1)", 5000)
 
+        const asked = collectionRequests()
         reopen({offline: true, books: [Object.assign({}, dune, {file: "Dune.epub"})]})
         tap("CollectionsTab")
 
         tryVerify(() => rows() === "Classics (1)", 5000, "Classics, with Dune: " + rows())
         compare(row("Classics").group.formats, ["epub"])
-        compare(collectionRequests(), 1, "the server isn't asked again")
+        compare(collectionRequests(), asked, "the server isn't asked again")
     }
 
     // Emptied somewhere else, so its books are never looked up again

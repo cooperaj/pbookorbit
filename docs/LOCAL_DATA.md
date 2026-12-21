@@ -37,6 +37,7 @@ book's files leaves its cache entry in place.
 | `accent` | The BookOrbit accent colour |
 | `recentSearches` | JSON array |
 | `findBooksOffered` | 0/1 |
+| `favouritesMade` | JSON array of the server, username and id of the favourites collection the app made |
 | `diagnosticsLogging` | 0/1 |
 
 Signing out forgets everything from `serverUrl` to `downloadedOnly`.

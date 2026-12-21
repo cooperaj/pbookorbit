@@ -11,6 +11,7 @@ SOURCES += \
     $$PWD/core/details.cpp \
     $$PWD/core/diagnostics.cpp \
     $$PWD/core/downloads.cpp \
+    $$PWD/core/favourites.cpp \
     $$PWD/core/groupdetails.cpp \
     $$PWD/core/grouplist.cpp \
     $$PWD/core/grouplists.cpp \
@@ -46,6 +47,7 @@ HEADERS += \
     $$PWD/core/details.h \
     $$PWD/core/diagnostics.h \
     $$PWD/core/downloads.h \
+    $$PWD/core/favourites.h \
     $$PWD/core/groupdetails.h \
     $$PWD/core/grouplist.h \
     $$PWD/core/grouplists.h \

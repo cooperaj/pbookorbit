@@ -49,8 +49,9 @@
   reconnected on the tap that opened the menu, before Reconnect could be tapped. Next time,
   copy `pbookorbit.log` before restarting the app, which replaces it. While a connection
   attempt is waiting for the server (up to 30 seconds), Reconnect joins it and shows nothing.
-- Book menu: the system's menu also has Mark as read, Add to Favorites and
-  Select; the Book info page has a favourite heart and CHOOSE ACTION.
+- Book menu: the system's menu also has Mark as read and Select.
+- Favourites: find a view or filter for them, so their collection needn't be in the
+  Collections view.
 - Deleting a book asks the scanner to scan again: check on the device that the book also
   leaves the system library. KOReader's `.sdr` folder beside the book is left in place.
 - Home screen tile: check it in night mode (the icons are black on white). Other devices

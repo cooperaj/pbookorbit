@@ -1075,15 +1075,26 @@ Window {
 
     Connections {
         target: bookOrbit.collections
-        function onChangeDone(change) {
+        function onChangeDone(change, collection) {
             // The Collections view loads its list whenever it opens. With it open, or under
             // the pages over it, it needs loading now. A collection made for a book is
             // followed by adding it.
             if (root.showingCollections && !(change === "create" && addToCollectionDialog.waiting))
                 bookOrbit.collections.load()
-            // The books that are left
-            if (change === "removeBooks" && root.showingBooksOf && root.booksOfField === "collection")
+            const shown = root.showingBooksOf && root.booksOfField === "collection"
+                          && root.booksOfValues[0] === String(collection.id)
+            if (shown && (change === "addBook" || change === "removeBooks"))
                 root.applyBooksOf(root.booksOfQuery)
+            // Favourites go with their last book, perhaps while their list is shown, or is
+            // to come back to
+            if (change === "remove") {
+                if (shown)
+                    root.closeBooksOf()
+                for (const back of root.booksOfBack) {
+                    if (back.booksOf?.field === "collection" && back.booksOf.values[0] === String(collection.id))
+                        back.booksOf = null
+                }
+            }
         }
         function onChangeFailed(change, status, message) {
             // Gone from the server since the list loaded
@@ -1092,6 +1103,11 @@ Window {
             if (change === "removeBooks")
                 collectionNotice.sayFailed(message)
         }
+    }
+
+    Connections {
+        target: bookOrbit.favourites
+        function onAddFailed(message) { collectionNotice.sayFailed(message) }
     }
 
     // The session can end while they wait for the server, which then never answers

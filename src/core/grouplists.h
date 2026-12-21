@@ -30,18 +30,28 @@ public:
     Q_INVOKABLE void addBook(const QVariantMap &collection, int bookId);
     Q_INVOKABLE void removeBooks(int collectionId, const QVariantList &bookIds);
 
+    // A collection to delete when its last book is removed, or -1. Losing it then ends in
+    // changeDone("remove") rather than "removeBooks".
+    void setDeletedWhenEmpty(int collectionId) { m_deletedWhenEmpty = collectionId; }
+    // Saves a book the server has added to a collection, then changeDone("addBook")
+    void bookAdded(const QVariantMap &collection, int bookId);
+
     // Asks for the user's own collections to add a book to, by name, as choicesFound() with
     // hasBook set on those with any of these records, or choicesFailed(). A new call drops
     // the last one's answer.
     Q_INVOKABLE void findChoices(const QVariantList &bookIds);
 
 signals:
-    // collection is the new one, for "create"
+    // collection is as the server has it now, or just its id once deleted
     void changeDone(const QString &change, const QVariantMap &collection);
     // status is the server's (409 for a name already used), or 0 without a reply
     void changeFailed(const QString &change, int status, const QString &message);
     void choicesFound(const QVariantList &collections);
     void choicesFailed(const QString &message);
+    // The server's collections arrived
+    void listed(const QList<QVariantMap> &collections);
+    // A collection's book ids were saved, newest first
+    void booksSaved(int collectionId, const QVariantList &bookIds);
 
 protected:
     void loadPage(int page, int generation) override;
@@ -53,8 +63,8 @@ protected:
     bool inLibraries() const override { return false; }
 
 private:
-    // Calls onDone with the reply before changeDone()
-    void sendChange(const QString &change, const QByteArray &method, const QString &path,
+    // Calls onDone with the reply before changeDone(). collectionId is -1 for a new one.
+    void sendChange(const QString &change, int collectionId, const QByteArray &method, const QString &path,
                     const QJsonDocument &body = {},
                     std::function<void(const QVariantMap &reply)> onDone = {});
     // Looks up a collection's books from page onwards, for its covers, authors, formats,
@@ -63,6 +73,7 @@ private:
 
     // Bumped by findChoices(), so an earlier call's answer is dropped
     int m_choicesAsked = 0;
+    int m_deletedWhenEmpty = -1;
 };
 
 // The series: {id, name, bookCount, covers (first two books), authors, formats,

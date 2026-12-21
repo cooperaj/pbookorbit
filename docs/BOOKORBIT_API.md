@@ -141,7 +141,8 @@ On a 401 the client refreshes and retries the request once.
 - `isOwner` in a collection says whether it's the user's own. The server refuses changes to
   others' (403).
 - `POST /collections` with `{name, icon}` makes one. `icon` is required: a Lucide icon name,
-  as the web client shows, or `custom:<slug>`. The app sends `Library`.
+  as the web client shows, or `custom:<slug>`. The app sends `Library`, or `Heart` for the
+  favourites. `isPublic` is false if left out.
 - `PATCH /collections/:id` with `{name}` renames one. A name the user already has gets 409,
   here and when making one. The server doesn't trim names, and takes up to 255 characters.
 - `DELETE /collections/:id` deletes one, with an empty reply (204). Its books stay.
@@ -149,7 +150,10 @@ On a 401 the client refreshes and retries the request once.
   with `memberCount`, how many of those books are in it.
 - `POST /collections/:id/books` and `DELETE /collections/:id/books`, both with `{bookIds}`,
   add and remove books. Linked editions are separate books here: the app adds the edition a
-  row shows, and removes every edition the row stands for.
+  row shows, and removes every edition the row stands for. Both return the collection with
+  its new `bookCount`.
+- There are no favourites in the API, and books in a list don't say which collections
+  they're in. The app keeps favourites in a collection (see LIST_PAGES.md, Favourites).
 
 ## Authors and series
 

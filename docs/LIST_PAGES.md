@@ -50,6 +50,21 @@ collection's name and `AddToCollectionDialog` which collection a book goes in. B
 `FormDialog`, which stays open until the server answers, so a name already used can be
 changed.
 
+### Favourites
+
+`Favourites` (`src/core/favourites.h`) keeps the user's favourite books in a collection, as
+BookOrbit has no favourites. It's named with the system's word for them ("Favorites" in
+English), private, with the `Heart` icon. The app makes it for the first favourite and
+deletes it with the last one. If the user already had a collection with that name, the app
+uses it but never deletes it. The id of the one the app made is saved, so it's still found
+after the system's language changes. On a second device in another language, or after
+signing in on one where the app didn't make it, only the name counts.
+
+Its book ids load once the app is connected, and again when the Collections list looks up
+its books. The heart on a row, the book menu's Add to or Remove from Favorites and the heart
+on Book info all check them with `hasAny()`. They're saved with the other collections' for
+offline, when they can't be changed. A row is a favourite if any of its editions is.
+
 Series and authors take the content type and Downloaded only (`GroupList::setQuery()`),
 keeping the groups with matching books and counting only those. Filtering by format needs
 every group's books looked up, so the spinner stays until then. Downloaded only uses the

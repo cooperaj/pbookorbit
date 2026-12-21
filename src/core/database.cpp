@@ -422,6 +422,11 @@ void Database::addCollection(const QVariantMap &entry)
          {entry.value("id").toInt(), json(entry)});
 }
 
+void Database::deleteCollection(int collectionId)
+{
+    exec("DELETE FROM collections WHERE id = ?", {collectionId});
+}
+
 void Database::saveCollectionBooks(int collectionId, const QVariantList &bookIds)
 {
     exec("DELETE FROM collection_books WHERE collection_id = ?", {collectionId});

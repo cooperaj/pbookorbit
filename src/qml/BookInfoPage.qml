@@ -21,7 +21,10 @@ import "format.js" as Format
 // page, for the chosen edition and kind: Download, Open with, Delete, and Open book where
 // there's no Open with (audiobooks).
 //
-// The system's page also has a favourite heart, and Add to Collection in its menu.
+// Online, a heart above the fields says whether the book is a favourite, whichever of the
+// row's editions it is. Tapping it adds the edition shown, or removes them all.
+//
+// The system's page also has Add to Collection in its menu.
 InfoPage {
     id: page
 
@@ -180,6 +183,25 @@ InfoPage {
             x: cover.width + Units.dp(15)
             width: parent.width - x
 
+            Item {
+                visible: bookOrbit.session.online
+                width: parent.width
+                height: Units.dp(55)
+
+                // The icon has a wide edge, so it starts left of and above the fields
+                IconButton {
+                    objectName: "favouriteButton"
+                    readonly property var bookIds: Books.recordIds(page.book).concat([page.editionId])
+                    readonly property bool favourite: bookOrbit.favourites.revision >= 0
+                                                      && bookOrbit.favourites.hasAny(bookIds)
+                    x: -Units.dp(9)
+                    y: -Units.dp(6)
+                    width: Units.dp(50)
+                    height: Units.dp(50)
+                    icon: favourite ? "sort_by_favorite_painted" : "sort_by_favorite"
+                    onClicked: bookOrbit.favourites.toggle(bookIds, page.editionId)
+                }
+            }
             // Label and value, plus the field and names for links
             Repeater {
                 model: [

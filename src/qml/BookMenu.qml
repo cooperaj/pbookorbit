@@ -4,9 +4,9 @@ import "books.js" as Books
 // A book's menu (see RowMenu), modelled on the system library's.
 //
 // Items: Book info, Add to collection (online), Remove from collection (online, in one of
-// the user's own), All books of author, All books of series (if in one), Delete (if on the
-// device) and Open with, which expands in place to list the system's apps for the format.
-// The system menu also has Mark as read, Add to Favorites and Select.
+// the user's own), Add to or Remove from Favorites (online), All books of author, All books
+// of series (if in one), Delete (if on the device) and Open with, which expands in place to
+// list the system's apps for the format. The system menu also has Mark as read and Select.
 RowMenu {
     id: bookMenu
     // The book's list entry
@@ -36,6 +36,8 @@ RowMenu {
 
     readonly property bool onDevice: downloads.revision >= 0
                                      && Books.recordOnDevice(book, downloads) !== undefined
+    readonly property bool favourite: bookOrbit.favourites.revision >= 0
+                                      && bookOrbit.favourites.hasAny(Books.recordIds(book))
     readonly property var authors: book.authors || []
     readonly property string series: book.seriesName || ""
 
@@ -63,12 +65,25 @@ RowMenu {
     }
     PopupMenuItem {
         objectName: "removeFromCollection"
+        // Remove from Favorites does it for that collection
         visible: bookOrbit.session.online && bookMenu.collectionId >= 0
+                 && bookMenu.collectionId !== bookOrbit.favourites.collectionId
         icon: "remove"
         text: qsTr("Remove from collection", "@RemoveFromShelf")
         onClicked: {
             bookMenu.close()
             bookMenu.removeFromCollectionChosen(bookMenu.book, bookMenu.collectionId)
+        }
+    }
+    PopupMenuItem {
+        objectName: "favourite"
+        visible: bookOrbit.session.online
+        icon: bookMenu.favourite ? "remove_from_favorites" : "sort_by_favorite"
+        text: bookMenu.favourite ? qsTr("Remove from Favorites", "@RemoveFromFavorites")
+                                 : qsTr("Add to Favorites", "@AddToFavorite")
+        onClicked: {
+            bookMenu.close()
+            bookOrbit.favourites.toggle(Books.recordIds(bookMenu.book), bookMenu.book.id)
         }
     }
     PopupMenuItem {
