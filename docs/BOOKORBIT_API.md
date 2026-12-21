@@ -12,10 +12,39 @@ checked against BookOrbit 3.12.0.
 - Errors are in NestJS format: `{"statusCode": 401, "message": "Invalid credentials"}`,
   where `message` may also be an array.
 
+## What the app uses
+
+Once the app has an access token, it sends it with each request. The sections below give
+the details.
+
+| Request | Used for |
+|---|---|
+| `POST /auth/login` | Signing in |
+| `POST /auth/refresh` | A new access token, at start and after a 401 |
+| `POST /auth/logout` | Signing out |
+| `GET /libraries` | The library menu, at start |
+| `POST /libraries/:id/books` | A library's books, search, series' and authors' books, the books of the Series and Authors lists' rows, and Find books |
+| `POST /books/query` | The same in every library |
+| `POST /libraries/:id/books/jump-buckets` | The A-Z rail, and the sections of the Recently read sort |
+| `GET /books/:id` | Book info, a book's editions, the files of an edition to download, and Find books' check of a file's hash |
+| `GET /books/:id/thumbnail` | Covers |
+| `GET /books/files/:fileId/download` | Downloads |
+| `GET /collections` | Collections |
+| `POST /collections/:id/books/query` | A collection's books, and the details of its row in Collections |
+| `POST /collections/:id/books/jump-buckets` | A collection's A-Z rail |
+| `GET /series` | Series, and an author's series |
+| `GET /authors` | Authors |
+| `GET /authors/:id` | Author info |
+| `GET /authors/:id/thumbnail` | Authors' photos |
+| `GET /user-preferences/theme` | The accent colour |
+
+The app doesn't use `GET /app-info` or the `/koreader/` endpoints.
+
 ## Sessions
 
 `POST /auth/login` with `{"username", "password", "clientKind": "native", "deviceLabel"}`
-returns `NativeCredentials` and the user:
+returns `NativeCredentials` and the user. The app's `deviceLabel` is "PocketBook" and the
+device model, at most 100 characters. The reply:
 
 ```json
 {"accessToken": "...", "accessTokenExpiresAt": "...", "refreshToken": "<64 hex>",
@@ -50,7 +79,13 @@ On a 401 the client refreshes and retries the request once.
   The response is `{items, total, page, size}`. Items include `id`, `libraryId`, `title`,
   `authors`, `seriesName`, `seriesIndex`, `files: [{id, format, role, sizeBytes}]`,
   `hasCover`, `coverVersion`, `readingProgress` and `readStatus`. Sort fields are listed
-  in `StaticSortField`.
+  in `StaticSortField`. The app sorts by `addedAt`, `title`, `author`, `lastReadAt` and
+  `seriesIndex`, and in collections by `collectionOrder`. Its book lists send
+  `collapseLinked: true`.
+  - A filter is a group of rules:
+    `{"type": "group", "join": "AND", "rules": [{"type": "rule", "field", "operator", "value"}]}`.
+    The app uses the `includesAny` operator on `series`, `author` and `format`, with a
+    list of names or formats as the value.
   - `seriesMemberships` lists every series the book is in. `seriesUnit` says whether it's
     a `volume`, `chapter` or `issue` (or null), and `seriesVolumeIndex` is the run a
     chapter or issue belongs to. The server's `seriesIndex` sort orders by these, with
@@ -90,7 +125,8 @@ On a 401 the client refreshes and retries the request once.
   as the web client's `editionLabels()` and `sortEditions()` do. The Edition field on
   Book info and the Editions list use it, and `bookrecords::editionRow()` makes an
   Editions list row, from a summary where the device has no record of the edition.
-- `GET /books/:id/thumbnail` returns the cover.
+- `GET /books/:id/thumbnail` returns the cover. The app keeps one copy per `coverVersion`
+  (an edition summary's `coverUpdatedAt`).
 - `GET /books/files/:fileId/download` downloads a file.
 
 ## Collections
@@ -107,6 +143,10 @@ On a 401 the client refreshes and retries the request once.
 - `GET /authors/:id` returns one author, including `name`, `sortName`, `description`
   (plain text), `bookCount`, `birthDate`/`birthYear`, `deathDate`/`deathYear`, `website`,
   `genres` and `imageUrl`.
+- An author's `imageUrl` in the authors list is
+  `/api/v1/authors/:id/thumbnail?t=<version>`, or null if they have no photo. The app
+  downloads the photo with the token, and keeps one copy per version.
+- The app always asks for authors and series with `sort=name&order=asc`.
 - `GET /series?libraryId=&sort=name&order=asc&page=&size=` lists a library's series, or
   every library's without `libraryId`. Each has `libraryNames` for the libraries it's in
   and `coverBookIds` for its covers, but no cover versions, formats or linked
