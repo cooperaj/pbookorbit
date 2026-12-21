@@ -42,6 +42,17 @@ Everything goes in `tests/drive/out/`: the screenshots, `requests.log` with each
 the app sent, and the app's own folder. The emulator's log, cover cache and database are
 not touched. After a change to `make.py`, run `python3 tests/fixtures/editions/make.py`.
 
+## Running the app against a fake server
+
+`make fake-server` runs the same `fakeserver` in a container of its own, on the
+network `pbookorbit-fake` under the name `fakeserver`, until Ctrl-C. Each start signs a new
+`/out/fake/test.db` in to it and removes the books downloaded with the last one. `make
+run-fake`, in another terminal, opens the app on that network with that database, so it
+works against the fixtures without a real server. Both build in `build/fake`, so that
+emulator has its own settings, such as the screen size, and its own covers and downloads.
+`ROUTES` picks the server's responses, `editions/routes.json` by default (see
+`tests/drive/fakeserver.sh`). Requests without a response get 404.
+
 ## Adding a test
 
 - **C++:** copy a folder under `tests/unit/`, rename its `.pro` and `.cpp`, and add it to

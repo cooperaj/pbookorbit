@@ -3,7 +3,7 @@
 PB_KIT ?= kit
 PB := $(if $(wildcard $(PB_KIT)/pb.sh),$(PB_KIT)/pb.sh,pb)
 
-.PHONY: setup run run-offline pc arm release test test-map drive translations shell clean icons
+.PHONY: setup run run-offline fake-server run-fake pc arm release test test-map drive translations shell clean icons
 
 # Fetch the kit, its SDK and the container image
 setup:
@@ -17,6 +17,17 @@ run:
 # Same, acting as though there were no network (see docs/SIGNING_IN_AND_OFFLINE.md)
 run-offline:
 	PB_ENV="PBOOKORBIT_OFFLINE=1 $(PB_ENV)" $(PB) run .
+
+# The app against a fake BookOrbit server, so nothing touches a real one. make fake-server
+# starts the server in one terminal, then make run-fake opens the app, signed in to it, in
+# another. Both build in build/fake, so the emulator there has its own settings, covers and
+# downloads. ROUTES picks the server's responses (see tests/drive/fakeserver.sh).
+FAKE := PB_BUILD_DIR=build/fake PB_NETWORK=pbookorbit-fake
+fake-server:
+	echo "ROUTES=$(ROUTES) bash /src/tests/drive/fakeserver.sh" | $(FAKE) PB_NETWORK_ALIAS=fakeserver $(PB) shell .
+
+run-fake:
+	$(FAKE) PB_ENV="PBOOKORBIT_DB=/out/fake/test.db $(PB_ENV)" $(PB) run .
 
 # Build for PC only
 pc:

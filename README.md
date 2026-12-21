@@ -93,6 +93,8 @@ cd pbookorbit
 make setup    # first time only: builds the container image and downloads the SDK
 make run      # build and run in the emulator
 make run-offline   # the same, with no network
+make fake-server   # a fake BookOrbit server, then in another terminal:
+make run-fake      # the app signed in to it
 make arm      # build for the device, into build/pbookorbit/<sdk>/arm/pbookorbit.app
 ```
 

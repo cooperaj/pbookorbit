@@ -6,19 +6,20 @@
 #include <QUrlQuery>
 #include <cstdio>
 
-// fakeserver <port> <routes> [<database>]: answers on 127.0.0.1:<port> with the responses in
-// tests/fixtures/<routes> (see FakeServer::respondFrom), after signing the app's database
-// in to it as AppTestCase's savedSession does. Prints a line for each request.
+// fakeserver <port> <routes> [<database> [<host>]]: answers on 127.0.0.1:<port> with the
+// responses in tests/fixtures/<routes> (see FakeServer::respondFrom), after signing the app's
+// database in to it as AppTestCase's savedSession does. Prints a line for each request.
+// With host, it answers other containers that reach it by that name (make fake-server).
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
     const QStringList args = app.arguments();
     if (args.size() < 3) {
-        std::fprintf(stderr, "usage: fakeserver <port> <routes> [<database>]\n");
+        std::fprintf(stderr, "usage: fakeserver <port> <routes> [<database> [<host>]]\n");
         return 2;
     }
 
-    FakeServer server(nullptr, args.at(1).toUShort());
+    FakeServer server(nullptr, args.at(1).toUShort(), args.value(4));
     server.respondFrom(args.at(2));
 
     if (args.size() > 3) {
