@@ -22,14 +22,6 @@ function recordIds(book) {
     return ids
 }
 
-// The book's records in recordIds' order: the list entry for its own, the stored record
-// for any other version's (e.g. an audiobook's). Not those of versions still to be looked
-// up, which have no record yet.
-function records(book) {
-    return recordIds(book).map(id => id === book.id ? book : (book.variants.find(v => v.bookId === id && v.book) || {}).book)
-                          .filter(record => record !== undefined)
-}
-
 // The first of the book's records with a file on the device, or undefined
 function recordOnDevice(book, downloads) {
     return recordIds(book).find(id => downloads.isOnDevice(id))

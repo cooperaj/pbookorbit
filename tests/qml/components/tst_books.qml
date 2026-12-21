@@ -34,18 +34,6 @@ UiTestCase {
         compare(Books.recordIds({id: 3, variants: [ebook, audiobook]}), [2, 3])
     }
 
-    // The row itself for its own record, the stored record for another version's
-    function test_records() {
-        const stored = {id: 3, title: "Dune (audio)"}
-        const book = {id: 2, title: "Dune", variants: [ebook, Object.assign({book: stored}, audiobook)]}
-
-        const records = Books.records(book)
-
-        compare(records.length, 2)
-        verify(records[0] === book, "the row for its own record")
-        compare(records[1].title, "Dune (audio)")
-    }
-
     // The ebook's record when both are on the device
     function test_recordOnDevice() {
         compare(Books.recordOnDevice({id: 3, variants: [ebook, audiobook]}, downloads), 2)
