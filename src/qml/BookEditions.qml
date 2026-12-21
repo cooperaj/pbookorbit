@@ -20,14 +20,13 @@ QtObject {
     readonly property var ownDetails: detailsById[book.id]
     // Whether the editions are known: the row's own details are in
     readonly property bool ready: ownDetails !== undefined
-    // The row's editions in BookOrbit's order (see Books.editions()), or empty until ready
+    // The row's editions in BookOrbit's order (see bookrecords::editions()), or empty until ready
     // and for a book with no other editions
     readonly property var editions: {
         if (!ready)
             return []
         const ids = book.editionIds || [book.id]
-        return Books.editions(ownDetails, f => bookOrbit.isAudioFormat(f))
-                    .filter(e => ids.indexOf(e.bookId) >= 0)
+        return bookOrbit.editions(ownDetails).filter(e => ids.indexOf(e.bookId) >= 0)
     }
 
     // Forgets the details, for a row shown again or another row
@@ -52,7 +51,7 @@ QtObject {
         load(book.id)
     }
 
-    // An edition's label (see Books.editions()), or "" until the editions are known
+    // An edition's label (see bookrecords::editions()), or "" until the editions are known
     function label(bookId) {
         return (editions.find(e => e.bookId === bookId) || {label: ""}).label
     }

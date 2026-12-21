@@ -3,9 +3,9 @@ import QtTest
 import "../helpers"
 import "../../../src/qml"
 
-// A list row's editions (BookEditions), from the books in tests/fixtures/editions: their
-// order and labels from the row's details, as BookOrbit's web client has them, the edition
-// each kind starts on, and each edition's details fetched once.
+// A list row's editions (BookEditions), from the books in tests/fixtures/editions: those
+// in the row's library, a kind's editions, the edition each kind starts on, and each
+// edition's details fetched once. Their order and labels are tst_bookrecords'.
 UiTestCase {
     id: test
     name: "BookEditions"
@@ -41,15 +41,6 @@ UiTestCase {
 
     function labels(editions) {
         return editions.map(e => e.label).join(", ")
-    }
-
-    // The lead, then those read, then ebooks before audiobooks, newest first. Only those in
-    // the row's library.
-    function test_inBookOrbitsOrderWithItsLabels() {
-        const editions = make(duneInBooks)
-
-        compare(labels(editions.editions), "50th Anniversary, Chilton Books · 1965, Ace · 1990, Heyne · 1967")
-        compare(editions.editions.map(e => e.formats.join()), ["epub", "epub", "pdf", "epub"])
     }
 
     // An audiobook's narrator names it when it has no edition name

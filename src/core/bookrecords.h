@@ -48,6 +48,16 @@ qint64 downloadSize(const QVariantMap &book, const QVariantMap &file);
 // lists haven't shown: authors as names, the files the lists give, whether it has a cover,
 // and linked as lists give it
 QVariantMap entryFromDetails(const QVariantMap &details);
+// Every edition of a book's work, the book's own included, from its details (linkSelf and
+// linkedBooks), in BookOrbit's order: the lead edition, then those read (the latest first)
+// and those finished, then ebooks before audiobooks, newest first, then by id. Each is its
+// summary as BookOrbit gives it plus label and kinds ("ebook", "audiobook"). Labelled as
+// BookOrbit does: its edition name, else an audio-only edition's narrator, else publisher
+// and year, else its library, with the library added where two would read the same.
+// Without linkSelf (servers before book-editions) the book's own summary is made from its
+// details, as the web client's selfEditionSummary() does. Empty for a book with no other
+// editions.
+QVariantList editions(const QVariantMap &details);
 // A record's versions of the book, at most one ebook and one audiobook: [{bookId, fileId,
 // format, sizeBytes, kind: "ebook" | "audiobook", book}], where book is the record to
 // download from and an audiobook's sizeBytes counts all its tracks

@@ -3,9 +3,11 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QHash>
 #include <QLocale>
 #include <QRegularExpression>
 #include <algorithm>
+#include <optional>
 
 namespace bookrecords {
 
@@ -294,6 +296,113 @@ QVariantMap entryFromDetails(const QVariantMap &details)
                                            {"memberCount", books.size() + 1}});
     }
     return entry;
+}
+
+// The book itself as one of its editions, made from its details
+static QVariantMap selfEdition(const QVariantMap &details)
+{
+    QStringList formats;
+    for (const QVariantMap &file : bookFiles(details))
+        addNew(formats, {file.value("format").toString().toLower()});
+    bool yearOk = false;
+    const int year = details.value("publishedDate").toString().left(4).toInt(&yearOk);
+    return {
+        {"bookId", details.value("id")},
+        {"libraryId", details.value("libraryId")},
+        {"libraryName", details.value("libraryName").toString()},
+        {"title", details.value("title")},
+        {"formats", formats},
+        {"mediaKind", formats.isEmpty() ? QStringLiteral("ebook") : mediaKind(formats.first())},
+        {"isLead", details.value("linkIsLead").toBool()},
+        {"editionName", details.value("editionName")},
+        {"publisher", details.value("publisher").toString()},
+        {"publishedYear", yearOk ? QVariant(year) : QVariant()},
+        {"narrators", details.value("narrators")},
+    };
+}
+
+static bool audioOnly(const QVariantMap &edition)
+{
+    const QStringList formats = edition.value("formats").toStringList();
+    return !formats.isEmpty() && std::all_of(formats.cbegin(), formats.cend(), isAudioFormat);
+}
+
+// An edition's label before any library is added to tell it from another
+static QString editionLabel(const QVariantMap &edition)
+{
+    const QString name = edition.value("editionName").toString().trimmed();
+    if (!name.isEmpty())
+        return name;
+    for (const QString &narrator : edition.value("narrators").toStringList()) {
+        if (!narrator.trimmed().isEmpty() && audioOnly(edition))
+            return narrator.trimmed();
+    }
+    const QString publisher = edition.value("publisher").toString().trimmed();
+    const QVariant year = edition.value("publishedYear");
+    const bool hasYear = !year.isNull() && year.isValid();
+    if (!publisher.isEmpty() && hasYear)
+        return publisher + " · " + QString::number(year.toInt());
+    if (!publisher.isEmpty())
+        return publisher;
+    if (hasYear)
+        return QString::number(year.toInt());
+    return edition.value("libraryName").toString();
+}
+
+QVariantList editions(const QVariantMap &details)
+{
+    const QVariantList linked = details.value("linkedBooks").toList();
+    if (linked.isEmpty())
+        return {};
+    QList<QVariantMap> all{details.contains("linkSelf") && !details.value("linkSelf").isNull()
+                               ? details.value("linkSelf").toMap() : selfEdition(details)};
+    for (const QVariant &value : linked)
+        all.append(value.toMap());
+
+    QHash<QString, int> counts;
+    for (const QVariantMap &edition : std::as_const(all))
+        counts[editionLabel(edition).toLower()]++;
+
+    // Read last, then finished, then never read
+    const auto readRank = [](const QVariantMap &e) {
+        return !e.value("lastReadAt").toString().isEmpty() ? 0 : e.value("progress").toMap().value("finished").toBool() ? 1 : 2;
+    };
+    const auto year = [](const QVariantMap &e) {
+        const QVariant value = e.value("publishedYear");
+        return value.isNull() || !value.isValid() ? std::optional<int>() : std::optional<int>(value.toInt());
+    };
+    std::stable_sort(all.begin(), all.end(), [&](const QVariantMap &a, const QVariantMap &b) {
+        if (a.value("isLead").toBool() != b.value("isLead").toBool())
+            return a.value("isLead").toBool();
+        if (readRank(a) != readRank(b))
+            return readRank(a) < readRank(b);
+        const QString aRead = a.value("lastReadAt").toString(), bRead = b.value("lastReadAt").toString();
+        if (!aRead.isEmpty() && !bRead.isEmpty() && aRead != bRead)
+            return QDateTime::fromString(aRead, Qt::ISODateWithMs) > QDateTime::fromString(bRead, Qt::ISODateWithMs);
+        if (audioOnly(a) != audioOnly(b))
+            return !audioOnly(a);
+        if (year(a) != year(b))
+            return !year(b).has_value() || (year(a).has_value() && *year(a) > *year(b));
+        return a.value("bookId").toInt() < b.value("bookId").toInt();
+    });
+
+    QVariantList result;
+    for (QVariantMap edition : std::as_const(all)) {
+        const QString label = editionLabel(edition);
+        const QString library = edition.value("libraryName").toString();
+        const bool collides = counts.value(label.toLower()) > 1 && label != library;
+        QStringList formats;
+        QStringList kinds;
+        for (const QString &format : edition.value("formats").toStringList()) {
+            formats.append(format.toLower());
+            addNew(kinds, {mediaKind(format)});
+        }
+        edition.insert("formats", formats);
+        edition.insert("label", collides ? label + " · " + library : label);
+        edition.insert("kinds", kinds);
+        result.append(edition);
+    }
+    return result;
 }
 
 QVariantMap row(const QVariantMap &book, const QString &dayField, int libraryId)

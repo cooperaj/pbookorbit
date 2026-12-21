@@ -66,6 +66,12 @@ public:
         return bookrecords::formatFiles(book);
     }
 
+    // Every edition of a book's work, from its details (see bookrecords::editions())
+    Q_INVOKABLE QVariantList editions(const QVariantMap &details) const
+    {
+        return bookrecords::editions(details);
+    }
+
     // Whether a format is an audiobook's, such as "m4b"
     Q_INVOKABLE bool isAudioFormat(const QString &format) const
     {
