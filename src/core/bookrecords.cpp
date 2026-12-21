@@ -507,6 +507,13 @@ QVariantList booksIn(const QVariantList &books, int libraryId)
     return inLibrary;
 }
 
+bool inChosenFormats(const QStringList &formats, const QStringList &chosen)
+{
+    return chosen.isEmpty() || std::any_of(formats.cbegin(), formats.cend(), [&chosen](const QString &format) {
+        return chosen.contains(format);
+    });
+}
+
 QString authorSortKey(const QString &name)
 {
     const int space = name.trimmed().lastIndexOf(' ');

@@ -176,8 +176,7 @@ void BooksOf::showEditions()
 {
     const int bookId = m_values.value(0).toInt();
     const QVariantMap details = m_details->latestBookDetails(bookId);
-    // Offline, where no library can be chosen, all of them
-    const int libraryId = m_session->online() ? m_libraryId : -1;
+    const int libraryId = m_session->libraryToShow(m_libraryId);
     QHash<int, QVariantMap> onDevice;
     for (const QVariant &value : std::as_const(m_localBooks)) {
         const QVariantMap book = value.toMap();
@@ -192,10 +191,7 @@ void BooksOf::showEditions()
             continue;
         if (m_onlyListed && !onDevice.contains(id))
             continue;
-        const QStringList formats = edition.value("formats").toStringList();
-        if (!m_formats.isEmpty() && std::none_of(formats.cbegin(), formats.cend(), [this](const QString &format) {
-                return m_formats.contains(format);
-            }))
+        if (!inChosenFormats(edition.value("formats").toStringList(), m_formats))
             continue;
 
         // The edition alone, so without its links

@@ -255,18 +255,14 @@ QList<QVariantMap> GroupList::filtered(const QList<QVariantMap> &rows) const
     if (m_formats.isEmpty() && !m_localOnly)
         return rows;
 
-    // With localOnly, the local books in the list's library (all of them offline, where
-    // none can be chosen) in the chosen formats, by group
+    // With localOnly, the local books in the list's library in the chosen formats, by group
     QHash<QString, QHash<QString, QStringList>> downloaded;         // group -> key -> formats
     QHash<QString, QHash<QString, QStringList>> downloadedSeries;   // group -> key -> series
     if (m_localOnly) {
-        const QVariantList books = booksIn(m_localBooks, m_session->online() ? m_libraryId : -1);
+        const QVariantList books = booksIn(m_localBooks, m_session->libraryToShow(m_libraryId));
         for (const QVariant &value : books) {
             const QVariantMap book = value.toMap();
-            bool wanted = m_formats.isEmpty();
-            for (const QString &format : book.value("downloadedFormats").toStringList())
-                wanted = wanted || m_formats.contains(format);
-            if (!wanted)
+            if (!inChosenFormats(book.value("downloadedFormats").toStringList(), m_formats))
                 continue;
             const QString key = workKey(book);
             for (const QString &group : groupsOf(book)) {
@@ -293,10 +289,7 @@ QList<QVariantMap> GroupList::filtered(const QList<QVariantMap> &rows) const
             const QVariantMap bookSeries = row.value("bookSeries").toMap();
             for (auto it = books.constBegin(); it != books.constEnd(); ++it) {
                 const QStringList formats = it.value().toStringList();
-                bool wanted = false;
-                for (const QString &format : formats)
-                    wanted = wanted || m_formats.contains(format);
-                if (wanted) {
+                if (inChosenFormats(formats, m_formats)) {
                     wantedBooks.insert(it.key(), formats);
                     wantedSeries.insert(it.key(), bookSeries.value(it.key()).toStringList());
                 }

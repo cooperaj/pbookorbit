@@ -75,6 +75,9 @@ public:
     // The library to ask for a list's books or groups: libraryId, or for every library (-1)
     // a server's only one, which has A-Z sections unlike every library's books
     int libraryToQuery(int libraryId) const;
+    // The library to show a list's books or groups from those on hand: libraryId online, or
+    // every library (-1) offline, where none can be chosen
+    int libraryToShow(int libraryId) const { return m_online ? libraryId : -1; }
     // Whether libraries has one with this id
     bool hasLibrary(int libraryId) const;
     // The library the book list showed last, as saved, or -1. Known before the libraries

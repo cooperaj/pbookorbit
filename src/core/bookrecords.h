@@ -95,6 +95,9 @@ QStringList seriesNames(const QVariantMap &book);
 // The books in a library, or all of them for -1. Books saved without a libraryId are in
 // every library.
 QVariantList booksIn(const QVariantList &books, int libraryId);
+// Whether a book in these formats is in a list of the chosen formats: any of them is
+// chosen, or none is (every format)
+bool inChosenFormats(const QStringList &formats, const QStringList &chosen);
 
 // "George R.R. Martin" -> "Martin, George R.R.". Close enough to BookOrbit's author sort
 // names, which list entries don't include.

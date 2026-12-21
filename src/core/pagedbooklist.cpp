@@ -144,8 +144,7 @@ void PagedBookList::setLibraryPaths(int libraryId)
 
 QVariantList PagedBookList::localBooksIn(int libraryId) const
 {
-    // Offline, where no library can be chosen, all of them
-    return booksIn(m_localBooks, m_session->online() ? libraryId : -1);
+    return booksIn(m_localBooks, m_session->libraryToShow(libraryId));
 }
 
 void PagedBookList::withLibrary(std::function<void()> then)
@@ -252,12 +251,10 @@ void PagedBookList::showListedBooks()
     for (const QString &key : std::as_const(keys)) {
         QList<QVariantMap> records = byKey.value(key);
         // Shown if any downloaded file is in a chosen format
-        bool wanted = m_formats.isEmpty();
-        for (const QVariantMap &record : std::as_const(records)) {
-            for (const QString &format : record.value("downloadedFormats").toStringList())
-                wanted = wanted || m_formats.contains(format);
-        }
-        if (!wanted)
+        QStringList downloaded;
+        for (const QVariantMap &record : std::as_const(records))
+            downloaded += record.value("downloadedFormats").toStringList();
+        if (!inChosenFormats(downloaded, m_formats))
             continue;
         QVariantMap book = records.takeAt(records.size() > 1 ? shownRecord(records, opened) : 0);
         if (openTimes) {
