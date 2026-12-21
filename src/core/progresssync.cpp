@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include "core/session.h"
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -44,8 +45,9 @@ bool advances(const readerbook::Location &local, const readerbook::Location &rem
 {
     // The web reader and the device can estimate percentages differently.
     // Neither the actual text position nor the wire value may go backwards.
+    const auto &limit = remote.rangeEnd.isEmpty() ? remote.cfi : remote.rangeEnd;
     return remote.percentage >= 0 && local.percentage > remote.percentage
-        && uploadPercent(local.percentage) > remote.percentage && ReaderTime::laterText(local.cfi, remote.cfi);
+        && uploadPercent(local.percentage) > remote.percentage && ReaderTime::laterText(local.cfi, limit);
 }
 }
 
@@ -533,6 +535,7 @@ bool ProgressSync::canOpen() const
 void ProgressSync::clearWakeCheck()
 {
     ++checkId;
+    wakeCheckUntil = -1;
     cancelledWake = false;
     afterCheck = {};
     if (auto dismiss = std::exchange(dismissCheck, {}))
@@ -545,7 +548,9 @@ void ProgressSync::beginWakeCheck()
         return;
     const int id = ++checkId;
     trace("wake-check=start");
-    dismissCheck = showWakeCheck(path, [this, id](bool cancelled) {
+    QElapsedTimer started;
+    started.start();
+    const auto dismiss = showWakeCheck(path, [this, id](bool cancelled) {
         if (id != checkId)
             return;
         ++checkId;
@@ -565,6 +570,22 @@ void ProgressSync::beginWakeCheck()
             resume();
         }
     });
+    if (!dismiss)
+        return;
+
+    // InkView takes focus and draws asynchronously. A fast GET can finish
+    // before the dialog appears. A reset still dismisses it immediately.
+    dismissCheck = [this, id, started, dismiss] {
+        const int remaining = 1200 - int(started.elapsed());
+        if (id != checkId || remaining <= 0) {
+            dismiss();
+            return;
+        }
+        QTimer::singleShot(remaining, this, [this, id, dismiss] {
+            if (id == checkId && dismissCheck)
+                dismiss();
+        });
+    };
 }
 
 void ProgressSync::observe()
@@ -604,10 +625,12 @@ void ProgressSync::observe()
             lastWakeTarget.clear();
     }
 
-    // Show the check only on the sample that detected the wake.
-    if (wakePending && row.active && wake
-            && !cancelledWake && !retryChoice && !busy && launchDir.isEmpty())
-        beginWakeCheck();
+    // Allow one more three-second sample for the reader to regain focus.
+    if (!wakePending || retryChoice || wakeDialog || dismissCheck || !launchDir.isEmpty())
+        wakeCheckUntil = -1;
+    else if (wake)
+        wakeCheckUntil = row.awakeMs + 5000;
+
     const auto oldIssue = last.issue;
     const auto priorProfile = last.profile;
     last = row;
@@ -629,14 +652,14 @@ void ProgressSync::observe()
     if ((wake || resumed || retryWake) && !session->online() && session->networkConnected()
             && !session->refreshing() && !session->busy()) {
         if (wake || resumed) {
-            session->goOnline();
+            session->checkServer();
         } else if (wakeSkipSamples > 0) {
             --wakeSkipSamples;
         } else {
             ++wakeRetries;
             wakeSkipSamples = (1 << wakeRetries) - 1;
             trace(QString("wake-reconnect attempt=%1").arg(wakeRetries));
-            session->goOnline();
+            session->checkServer();
         }
     }
     if (retryChoice || retry || wake || resumed || left || changedPosition || task || row.issue != oldIssue) {
@@ -646,6 +669,31 @@ void ProgressSync::observe()
             check();
         else
             settle.start();
+    }
+
+    // The reader can still be in the background on the first sample after sleep.
+    if (wake && (row.reader || sessionCount > 0) && !session->networkConnected()
+            && !cancelledWake && !wakeDialog && launchDir.isEmpty() && valid(generation)) {
+        const int run = generation;
+        QPointer<ProgressSync> self(this);
+        trace("wake-wifi=request");
+        session->whenNetwork([self, run](bool ready) {
+            if (!self || !self->valid(run) || self->cancelledWake)
+                return;
+            self->trace(ready ? "wake-wifi=connected" : "wake-wifi=offline");
+            if (!ready || !self->session->networkConnected())
+                return;
+            if (!self->session->online()) {
+                if (!self->session->refreshing() && !self->session->busy())
+                    self->session->checkServer();
+                return;
+            }
+
+            if (!self->connected)
+                self->check();
+            if (self->sessionsEnabled && self->sessionCount)
+                self->retrySessions();
+        });
     }
 }
 
@@ -829,6 +877,15 @@ void ProgressSync::check(Action action)
     auto row = read(path);
     if (dismissCheck && row.reader && row.profile == profile)
         row.active = last.active;
+    if (wakeCheckUntil >= 0) {
+        if (!row.reader || row.profile != profile || row.awakeMs > wakeCheckUntil
+                || !wakePending || cancelledWake || action != Compare || !launchDir.isEmpty()) {
+            wakeCheckUntil = -1;
+        } else if (row.active) {
+            wakeCheckUntil = -1;
+            beginWakeCheck();
+        }
+    }
     if (action != Compare && (row.profile != profile || row.position != rawPosition || !unchanged())) {
         finish("unknown");
         settle.start();
@@ -983,8 +1040,13 @@ void ProgressSync::fetch(bool confirm, Action action)
         }
         const auto cfi = reply.value("cfi").toString();
         const auto resolved = [self, action, confirm, reply, cfi](const readerbook::Location &there) {
-            if (cfi.contains('['))
-                self->trace(there.cfi.isEmpty() ? "server-ids=unresolved" : "server-ids=verified");
+            if (!there.issue.isEmpty())
+                self->trace("server-cfi=" + there.issue);
+            else if (!there.rangeEnd.isEmpty())
+                self->trace("server-range=verified");
+            else if (cfi.contains('['))
+                self->trace("server-ids=verified");
+
             if (!confirm) {
                 self->remote = there;
                 self->compare(action, reply);

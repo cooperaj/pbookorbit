@@ -31,11 +31,21 @@ reading time from a period when it was stopped.
 | Event | Behaviour |
 | --- | --- |
 | Open an EPUB | A verified change on BookOrbit alone can be applied before the reader opens. If both sides changed or the baseline is uncertain, choose a position. Offline or on timeout the book opens locally. |
-| Wake with a book open | The cancellable check appears at most once per detected wake, with the reader active. A gap between samples alone does not trigger a check. A different web position prompts for a choice. Choosing BookOrbit closes the book and reopens it at that location. |
+| Wake with a book open | The cancellable check appears once if the reader is active or regains focus within five seconds of a detected wake. A gap between samples alone does not trigger a check. A different web position prompts for a choice. Choosing BookOrbit closes the book and reopens it at that location. |
 | Cancel the check | The current result is ignored. The next wake can check again. The shared network session stays available. |
 | Turn pages, switch tasks or close the book | The client observes saved positions. The reader may defer writing them until it loses focus. A newer eligible device position can be sent and verified. |
 | Close the cover | Suspension can stop timers and Wi-Fi before any upload. Leave the device awake after reopening to allow another check. |
 | Conflicting changes | A choice is required. The client protects a later server position even when a local upload is requested. Pending sessions stay local until the conflict clears. |
+
+When BookOrbit sends a range within one chapter, PBookOrbit checks both
+ends against the EPUB. It resumes at the start, using the first nonblank
+text in the range if the start is an element. A device upload must advance
+past the end of the range and increase the server percentage.
+
+On wake, the background worker requests a silent Wi-Fi connection if an
+EPUB reader is open or a reading session is queued. This also applies
+before the reader regains focus. If the connection fails, the worker
+keeps pending changes and waits for connectivity or another wake.
 
 The position identifies a text fragment in the EPUB. Font size and layout
 can change the page on which it appears. Percentages are estimates. A
@@ -56,6 +66,10 @@ managed starter. A modified starter requires manual review.
 
 For diagnostics, check `pbookorbit-sync.log` and `pbo-epub-start.log` at
 the root of device storage. The former can be disabled under **Sync log**.
+If a server position fails verification, `server-cfi` records the failed
+check without the position itself. For example, `element-id` means
+an ID differs at the given path, `text-node` means the path has no text
+and `offset` means the character position is invalid.
 Treat logs as private. Redact identifiers and times before sharing.
 
 Disabling either account switch discards queued reading sessions. Let

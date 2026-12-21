@@ -95,6 +95,15 @@ public:
     Q_INVOKABLE void signOut();
     // Asks the system to connect Wi-Fi (its own dialog), then checks the server is there
     Q_INVOKABLE void goOnline();
+    // On the device, connects Wi-Fi silently if needed, then calls then(connected). That takes
+    // seconds, so it's done on another thread and the app carries on drawing. Calls made
+    // meanwhile wait for the same connection.
+    void whenNetwork(std::function<void(bool connected)> then);
+    // Refreshes the session to see whether the server can be reached
+    void checkServer();
+#ifdef EMULATOR
+    std::function<void(std::function<void(bool)>)> connectForTest;
+#endif
     // Uses another of the libraries from now on, and remembers it until signing out
     Q_INVOKABLE void chooseLibrary(int libraryId);
 
@@ -145,12 +154,6 @@ signals:
 private:
     // Sets the library in use, saved for next time
     void useLibrary(int libraryId);
-    // On the device, connects Wi-Fi silently if needed, then calls then(connected). That takes
-    // seconds, so it's done on another thread and the app carries on drawing. Calls made
-    // meanwhile wait for the same connection.
-    void whenNetwork(std::function<void(bool connected)> then);
-    // Refreshes the session to see whether the server can be reached
-    void checkServer();
     // Fails a request without sending it
     void failOffline(const ErrorHandler &onError);
     void setOnline(bool online);

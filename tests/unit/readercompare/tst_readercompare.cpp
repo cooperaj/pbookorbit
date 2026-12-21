@@ -9,6 +9,7 @@
 #include "core/epubmailbox.h"
 #include "fakeinkview.h"
 #include "fakeserver.h"
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -556,8 +557,17 @@ private:
         restored.syncRetrySessions();
         QTRY_COMPARE(restored.syncSessionStatus(), QString("unsupported"));
         QCOMPARE(requests().size(), 1);
+        // The reader has closed, but a session still needs to be sent.
         row.profile = "profile-a";
-        restored.syncRetrySessions();
+        std::function<void(bool)> connected;
+        session.connectForTest = [&](auto done) { connected = done; };
+        qputenv("PBOOKORBIT_OFFLINE", "1");
+        row.suspendMs += 2000;
+        sample(restored, false, 3000);
+        qunsetenv("PBOOKORBIT_OFFLINE");
+        QVERIFY(connected);
+        connected(true);
+        session.connectForTest = {};
         QTRY_COMPARE(restored.syncSessionStatus(), QString("sent"));
         QCOMPARE(requests().size(), 2);
         QCOMPARE(requests().last().toMap(), body);
@@ -628,7 +638,14 @@ private slots:
         progress(QString(b).replace("part-b", "wrong"));
         downloads.syncNow();
         QTRY_COMPARE(downloads.syncStatus(), QString("unknown"));
-        progress(b);
+        progress("epubcfi(/6/16!/4/2[section-a]/4/4[part-b],/2,/2/1:2)");
+        row.position = QString(c).replace(":0", ":1");
+        downloads.syncNow();
+        QTRY_COMPARE(downloads.syncStatus(), QString("unbased"));
+        QCOMPARE(downloads.syncRemote(), c);
+        QVERIFY(downloads.syncCanOpenServer());
+        QVERIFY(!downloads.syncCanUpload());
+
         row.position = c;
         downloads.syncNow();
         QTRY_COMPARE(downloads.syncStatus(), QString("same"));
@@ -808,12 +825,15 @@ private:
                     sync->sampleForTest();
                     QCOMPARE(checks, 1);
                     row.suspendMs += 2000;
+                    QElapsedTimer started;
+                    started.start();
                     sync->sampleForTest();
                     QCOMPARE(checks, 2);
                     old(true); // late callback cannot cancel the next check
                     row.active = false; // temporary InkView overlay owns focus
                     sync->sampleForTest();
                     QTRY_COMPARE(dismissals, 1);
+                    QVERIFY(started.elapsed() >= 1000);
                     QCOMPARE(prompts, 0);
                     row.active = true;
                     done(true); // even a response ready for display can be discarded
@@ -844,13 +864,19 @@ private:
                     QCOMPARE(sync->status, "same");
                     QCOMPARE(server.requests().size(), requests);
 
-                    // The Wi-Fi interface may still be down when the wake
-                    // sample arrives. Keep the same check across reconnect.
+                    // Focus can return one sample after wake while Wi-Fi is down.
                     progress(b);
+                    row.active = false;
                     row.suspendMs += 2000;
                     qputenv("PBOOKORBIT_OFFLINE", "1");
                     sync->sampleForTest();
+                    const int beforeFocus = checks;
+                    row.awakeMs += 3000;
+                    row.utcMs += 3000;
+                    row.active = true;
+                    sync->sampleForTest();
                     qunsetenv("PBOOKORBIT_OFFLINE");
+                    QCOMPARE(beforeFocus, 4);
                     QCOMPARE(sync->status, "offline");
                     QCOMPARE(checks, 5);
                     QCOMPARE(dismissals, 3);
@@ -862,6 +888,23 @@ private:
                     QTRY_COMPARE(prompts, 2);
                     QCOMPARE(checks, 5);
                     reply(3, {});
+
+                    // A late return to the book must not interrupt reading.
+                    progress(a);
+                    row.active = false;
+                    row.suspendMs += 2000;
+                    sync->sampleForTest();
+                    QTRY_COMPARE(sync->status, "same");
+                    row.awakeMs += 20000;
+                    row.utcMs += 20000;
+                    row.active = true;
+                    sync->sampleForTest();
+                    QTRY_COMPARE(sync->status, "same");
+                    QCOMPARE(checks, 5);
+                    row.suspendMs += 2000;
+                    sync->sampleForTest();
+                    QCOMPARE(checks, 6);
+                    done(true);
                     for (const auto &request : server.requests())
                         if (request.toMap().value("path") == url)
                             QCOMPARE(request.toMap().value("method").toString(), "GET");
@@ -872,6 +915,24 @@ private:
                     row.active = false;
                     sync->sampleForTest();
                     QTRY_COMPARE(sync->status, "same");
+                    int connections = 0;
+                    std::function<void(bool)> connected;
+                    session.connectForTest = [&](auto done) {
+                        ++connections;
+                        connected = done;
+                    };
+                    qputenv("PBOOKORBIT_OFFLINE", "1");
+                    row.suspendMs += 2000;
+                    sync->sampleForTest();
+                    sync->sampleForTest();
+                    qunsetenv("PBOOKORBIT_OFFLINE");
+                    QCOMPARE(connections, 1);
+                    QCOMPARE(sync->status, "offline");
+                    QVERIFY(connected);
+                    connected(true);
+                    QTRY_COMPARE(sync->status, "same");
+                    QCOMPARE(prompts, 0);
+                    session.connectForTest = {};
                     qputenv("PBOOKORBIT_OFFLINE", "1");
                     row.suspendMs += 2000;
                     sync->sampleForTest();

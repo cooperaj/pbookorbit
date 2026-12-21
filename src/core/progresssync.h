@@ -71,6 +71,7 @@ private:
     Dismiss dismissCheck;
     std::function<void()> afterCheck;
     int checkId = 0;
+    qint64 wakeCheckUntil = -1;
     bool cancelledWake = false;
     WakeStep wakeStep;
     void continueWake(int run, const QString &target, bool first);

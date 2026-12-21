@@ -17,9 +17,10 @@ network requests. The starter can fall back to a normal native launch.
 An explicit position bypasses the normal comparison to avoid recursion.
 Read firmware databases in read-only mode.
 
-Show the cancellable check at most once per wake, only when the suspend
-counter advances with the reader active. A delayed sample alone starts no
-check. Focus changes and reconnects can still sync in the background.
+When the suspend counter advances with an open reader, allow five seconds
+of awake time for the same reader to regain focus. Show the cancellable
+check once on the first foreground comparison in that window. A delayed
+sample, focus change or reconnect alone cannot start a new window.
 
 Reuse the target the user selected. Give focus back to the reader before
 closing the matching task. Verify closure and foreground ownership

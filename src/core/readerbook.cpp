@@ -135,46 +135,121 @@ QStringList readingOrder(const QByteArray &archive)
     return xml.hasError() ? QStringList{} : order;
 }
 
-struct Progress {
-    int total = 0;
+struct Target {
+    QList<int> steps;
+    QStringList assertions;
+    int offset = 0;
     int at = -1;
+    QString text;
+    bool element = false;
+    bool seen = false;
+
+    QString parse(const QString &path, bool allowElement)
+    {
+        static const QRegularExpression pattern(
+            R"(\A((?:/[1-9][0-9]{0,6}(?:\[[A-Za-z0-9_.:-]+\])?)+)(?::(0|[1-9][0-9]{0,6}))?\z)");
+        const auto match = pattern.match(path);
+        if (!match.hasMatch())
+            return "syntax";
+
+        offset = match.captured(2).toInt();
+        const auto parts = match.captured(1).mid(1).split('/');
+        for (const auto &part : parts) {
+            const auto bracket = part.indexOf('[');
+            const int step = part.left(bracket).toInt();
+            const bool last = steps.size() + 1 == parts.size();
+            if (step % 2) {
+                if (!last)
+                    return "step";
+                if (bracket >= 0)
+                    return "text-assertion";
+            } else {
+                if (last) {
+                    if (!allowElement || match.capturedStart(2) >= 0)
+                        return "step";
+                    element = true;
+                }
+                assertions.append(bracket < 0 ? QString{} : part.mid(bracket + 1, part.size() - bracket - 2));
+            }
+            steps.append(step);
+        }
+        if (!path.contains('['))
+            assertions.clear();
+        return {};
+    }
+
+    bool matches(const QStringList &ids) const
+    {
+        for (int i = 0; i < assertions.size(); ++i)
+            if (!assertions[i].isEmpty() && ids.value(i) != assertions[i])
+                return false;
+        return true;
+    }
+
+    QString check() const
+    {
+        if (text.isEmpty())
+            return "text-node";
+        if (text.trimmed().isEmpty())
+            return "whitespace";
+        if (offset > text.size() || (offset < text.size() && text.at(offset).isLowSurrogate()))
+            return "offset";
+        return {};
+    }
+
+    QString cfi(int spine) const
+    {
+        QString numeric;
+        for (int step : steps)
+            numeric += '/' + QString::number(step);
+        return QString("epubcfi(/6/%1!/4%2:%3)").arg(spine).arg(numeric).arg(offset);
+    }
 };
 
 // Element steps are even. The text between two elements has the odd step
 // between them. Consecutive Characters tokens can belong to one text node.
-bool chapter(const QByteArray &data, const QList<int> &target, const QStringList &assertions,
-             int offset, Progress &progress)
+QString chapter(const QByteArray &data, const QList<Target *> &targets, int &total)
 {
+    bool checkIds = false;
+    for (auto *target : targets)
+        checkIds |= !target->assertions.isEmpty();
+
     QXmlStreamReader xml(data);
     QList<int> steps;
     QStringList ids;
     int depth = 0, children = 0;
     bool body = false, found = false;
-    QString text;
     while (!xml.atEnd()) {
         xml.readNext();
         if (!safeToken(xml))
-            return false;
+            return "chapter";
         if (xml.isStartElement()) {
             if (++depth > 64 || (depth == 1 && xml.name() != QStringLiteral("html")))
-                return false;
+                return "chapter";
             if (depth == 2) {
                 ++children;
                 body = xml.name() == QStringLiteral("body");
                 if (body && (children != 2 || found))
-                    return false;
+                    return "chapter";
                 found |= body;
             }
             if (body) {
                 if (!steps.isEmpty())
                     ++steps.last();
-                if (!assertions.isEmpty() && depth > 2)
+                if (checkIds && depth > 2)
                     ids.append(xml.attributes().value("id").toString());
+                for (auto *target : targets) {
+                    if (target->element && steps == target->steps) {
+                        if (!target->matches(ids))
+                            return "element-id";
+                        target->seen = true;
+                    }
+                }
                 steps.append(1);
             }
         } else if (xml.isEndElement()) {
             if (body) {
-                if (!assertions.isEmpty() && depth > 2)
+                if (checkIds && depth > 2)
                     ids.removeLast();
                 steps.removeLast();
                 if (steps.isEmpty())
@@ -184,21 +259,36 @@ bool chapter(const QByteArray &data, const QList<int> &target, const QStringList
             }
             --depth;
         } else if (body && xml.isCharacters()) {
-            if (steps == target) {
-                for (int i = 0; i < assertions.size(); ++i)
-                    if (!assertions[i].isEmpty() && ids.value(i) != assertions[i])
-                        return false;
-                if (text.isEmpty())
-                    progress.at = progress.total;
-                text += xml.text();
+            for (auto *target : targets) {
+                // An element can be an empty anchor before the first readable text.
+                if (target->element && target->seen) {
+                    if (target->steps != steps) {
+                        target->steps = steps;
+                        target->text.clear();
+                        target->assertions.clear();
+                    }
+                    if (!xml.text().trimmed().isEmpty())
+                        target->element = false;
+                }
+                if (steps != target->steps)
+                    continue;
+                if (!target->matches(ids))
+                    return "element-id";
+                if (target->text.isEmpty())
+                    target->at = total;
+                target->text += xml.text();
             }
-            progress.total += int(xml.text().size());
+            total += int(xml.text().size());
         }
     }
-    if (!target.isEmpty() && (text.trimmed().isEmpty() || offset > text.size()
-                              || (offset < text.size() && text.at(offset).isLowSurrogate())))
-        return false;
-    return found && !xml.hasError();
+    if (!found || xml.hasError())
+        return "chapter";
+    for (auto *target : targets) {
+        const auto issue = target->check();
+        if (!issue.isEmpty())
+            return issue;
+    }
+    return {};
 }
 
 }
@@ -206,58 +296,56 @@ bool chapter(const QByteArray &data, const QList<int> &target, const QStringList
 Location locate(const QString &path, const QString &position)
 {
     static const QRegularExpression pattern(
-        R"(\A(?:pbr:/webkit\?##)?epubcfi\(/6/([1-9][0-9]{0,3})!/4((?:/[1-9][0-9]{0,6}(?:\[[A-Za-z0-9_.:-]+\])?)+)(?::(0|[1-9][0-9]{0,6}))?\)\z)");
+        R"(\A(?:pbr:/webkit\?##)?epubcfi\(/6/([1-9][0-9]{0,3})!/4([^,]*)(?:,(/[^,]+),(/[^,]+))?\)\z)");
     if (position.size() > 512)
-        return {};
+        return {{}, -1, "length"};
     const auto match = pattern.match(position);
     if (!match.hasMatch())
-        return {};
+        return {{}, -1, "syntax"};
+
     const int spine = match.captured(1).toInt();
-    const int offset = match.captured(3).toInt();
-    const auto parts = match.captured(2).mid(1).split('/');
-    QList<int> steps;
-    QStringList assertions;
-    QString numeric;
-    for (const auto &part : parts) {
-        const auto bracket = part.indexOf('[');
-        const auto number = part.left(bracket);
-        const int step = number.toInt();
-        const bool last = steps.size() + 1 == parts.size();
-        if ((step % 2 == 1) != last)
-            return {};
-        if (last && bracket >= 0)
-            return {}; // text assertions need different validation
-        if (!last)
-            assertions.append(bracket < 0 ? QString{} : part.mid(bracket + 1, part.size() - bracket - 2));
-        numeric += '/' + number;
-        steps.append(step);
+    const auto common = match.captured(2);
+    const bool range = match.capturedStart(3) >= 0;
+    Target start, end;
+    QList<Target *> targets{&start};
+    const auto issue = start.parse(common + match.captured(3), range);
+    if (!issue.isEmpty())
+        return {{}, -1, issue};
+    if (range) {
+        const auto endIssue = end.parse(common + match.captured(4), false);
+        if (!endIssue.isEmpty())
+            return {{}, -1, endIssue};
+        targets.append(&end);
     }
 
-    if (!position.contains('['))
-        assertions.clear();
     QFile file(path);
-    if (spine % 2 || !QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly)
+    if (spine % 2)
+        return {{}, -1, "spine"};
+    if (!QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly)
         || file.size() <= 0 || file.size() > 16 * MiB)
-        return {};
+        return {{}, -1, "file"};
     const auto archive = file.read(qMin<qint64>(file.size(), 16 * MiB));
     if (archive.size() != file.size() || !bounded(archive)
         || entry(archive, "mimetype") != "application/epub+zip")
-        return {};
+        return {{}, -1, "archive"};
 
     const auto order = readingOrder(archive);
     if (spine / 2 > order.size())
-        return {};
-    Progress progress;
+        return {{}, -1, "spine"};
+    int total = 0;
     for (int i = 0; i < order.size(); ++i) {
         const bool selected = i + 1 == spine / 2;
-        if (!chapter(entry(archive, order[i]), selected ? steps : QList<int>{},
-                     selected ? assertions : QStringList{}, offset, progress))
-            return {};
+        const auto failure = chapter(entry(archive, order[i]), selected ? targets : QList<Target *>{}, total);
+        if (!failure.isEmpty())
+            return {{}, -1, failure};
     }
-    if (progress.at < 0 || !progress.total)
-        return {};
-    const QString cfi = QString("epubcfi(/6/%1!/4%2:%3)").arg(spine).arg(numeric).arg(offset);
-    return {cfi, 100.0 * (progress.at + offset) / progress.total};
+    if (start.at < 0 || !total)
+        return {{}, -1, "text-node"};
+    if (range && start.at + start.offset >= end.at + end.offset)
+        return {{}, -1, "range"};
+
+    const double percentage = 100.0 * (start.at + start.offset) / total;
+    return {start.cfi(spine), percentage, {}, range ? end.cfi(spine) : QString{}};
 }
 
 }

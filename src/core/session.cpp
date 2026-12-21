@@ -417,6 +417,12 @@ bool Session::networkConnected() const
 void Session::whenNetwork(std::function<void(bool connected)> then)
 {
     if (network::simulatingOffline()) {
+#ifdef PBOOKORBIT_TESTS
+        if (connectForTest) {
+            connectForTest(then);
+            return;
+        }
+#endif
         then(false);
         return;
     }

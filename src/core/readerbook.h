@@ -7,6 +7,8 @@ namespace readerbook {
 struct Location {
     QString cfi;
     double percentage = -1;
+    QString issue = {};
+    QString rangeEnd = {};
 };
 
 // Validates element IDs and returns a numeric text CFI within one EPUB. Callers must establish edition
