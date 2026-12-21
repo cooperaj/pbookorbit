@@ -13,8 +13,10 @@ UiTestCase {
     readonly property var savedSession: ({serverUrl: fakeServer.url, username: "reader",
                                           refreshToken: "saved-token"})
     // Dune's row as the Books library shows it, and as a list of every library does
-    readonly property var duneInBooks: ({id: 1, title: "Dune", editionIds: [1, 41, 42, 43], variants: []})
-    readonly property var duneEverywhere: ({id: 1, title: "Dune", editionIds: [1, 40, 41, 42, 43, 44], variants: []})
+    readonly property var ownEbook: ({bookId: 1, fileId: 11, format: "epub", sizeBytes: 1950000, kind: "ebook"})
+    readonly property var duneInBooks: ({id: 1, title: "Dune", editionIds: [1, 41, 42, 43], variants: [ownEbook]})
+    readonly property var duneEverywhere: ({id: 1, title: "Dune", editionIds: [1, 40, 41, 42, 43, 44],
+                                            variants: [ownEbook]})
 
     Component {
         id: editionsOf

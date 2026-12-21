@@ -104,13 +104,25 @@ book_info() {
     stop
 }
 
-# Dune's Book info with its Edition menu open
-edition_menu() {
+# Dune's editions in the Books library, from its Book info's Edition field
+editions() {
     start
     hold 256 230
     tap 420 222 4
-    tap 500 410
-    shot edition-menu
+    tap 500 410 4
+    shot editions
+    stop
+}
+
+# Dune's editions in every library, from a view of every library
+editions_every_library() {
+    start
+    tap 390 790
+    tap 300 225
+    hold 256 230
+    tap 420 222 4
+    tap 500 330 4
+    shot editions-every-library
     stop
 }
 
@@ -163,7 +175,7 @@ download_dune() {
 }
 
 screens=("$@")
-[ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info edition-menu book-info-audiobook book-info-carl
+[ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info editions editions-every-library book-info-audiobook book-info-carl
                                         book-info-hail-mary download-carl download-dune audiobooks)
 for screen in "${screens[@]}"; do
     "${screen//-/_}"

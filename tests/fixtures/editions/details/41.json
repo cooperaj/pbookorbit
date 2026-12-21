@@ -46,8 +46,11 @@
       "publishedYear": 1965,
       "originalPublishedYear": 1965,
       "narrators": [],
-      "coverUpdatedAt": null,
-      "progress": 30,
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+      "progress": {
+        "percentage": 30,
+        "finished": false
+      },
       "lastReadAt": "2026-12-01T20:00:00.000Z"
     },
     {
@@ -69,7 +72,7 @@
         "Scott Brick",
         "Simon Vance"
       ],
-      "coverUpdatedAt": null,
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
       "progress": null,
       "lastReadAt": null
     },
@@ -89,7 +92,7 @@
       "publishedYear": 1990,
       "originalPublishedYear": 1965,
       "narrators": [],
-      "coverUpdatedAt": null,
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
       "progress": null,
       "lastReadAt": null
     },
@@ -109,7 +112,7 @@
       "publishedYear": 1967,
       "originalPublishedYear": 1965,
       "narrators": [],
-      "coverUpdatedAt": null,
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
       "progress": null,
       "lastReadAt": null
     },
@@ -133,7 +136,7 @@
         "Simon Vance",
         "Euan Morton"
       ],
-      "coverUpdatedAt": null,
+      "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
       "progress": null,
       "lastReadAt": null
     }
@@ -154,7 +157,7 @@
     "publishedYear": 2015,
     "originalPublishedYear": 1965,
     "narrators": [],
-    "coverUpdatedAt": null,
+    "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
     "progress": null,
     "lastReadAt": null
   }

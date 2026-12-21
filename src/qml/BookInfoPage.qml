@@ -12,10 +12,10 @@ import "format.js" as Format
 //
 // A book with an ebook and an audiobook has an AUDIOBOOK | EBOOK switch under the fields
 // beside the cover. It starts on the kind on the device if only one is, else on the row's
-// own (its ebook if it has both). A kind with more than one edition (see BookEditions) has
-// an Edition field under Series, which drops down a menu of them. Each kind starts on its
-// starting edition (see Books.startingEdition()). Everything under the header describes
-// the chosen edition of the chosen kind.
+// own (its ebook if it has both). Each kind starts on its starting edition (see
+// Books.startingEdition()), and everything under the header describes that edition. A book
+// with other editions, in any library, has an Edition field under Series naming the one
+// shown, which opens the list of them all, as Series opens the series' books.
 //
 // CHOOSE ACTION at the bottom opens a menu in the middle of the page, as on the system's
 // page, for the chosen edition and kind: Download, Open with, Delete, and Open book where
@@ -29,12 +29,13 @@ InfoPage {
     property var book: ({})
     // The version described, "ebook" or "audiobook"
     property string kind: ""
-    // The edition chosen in the Edition menu, by book id, or -1 for the kind's starting one
+    // The edition kept on, by book id, after acting on it, or -1 for the kind's starting one
     property int chosenEdition: -1
 
-    readonly property bool menuOpen: actions.visible || editionMenu.visible
+    readonly property alias menuOpen: actions.visible
 
-    // Same as BookMenu's: field "author" or "series", and the names to match
+    // Same as BookMenu's: field "author" or "series", and the names to match, or
+    // "editions" and the book's id
     signal booksOfChosen(string field, var values)
     // The menu's actions, for the chosen edition and version. kind is "" if the book has
     // just one.
@@ -49,7 +50,6 @@ InfoPage {
         editions.reset()
         book = newBook
         actions.visible = false
-        editionMenu.visible = false
         // The cover draws in the same pass as the rest of the page
         eink.requireHqUpdate()
         scrollToTop()
@@ -75,7 +75,6 @@ InfoPage {
     }
 
     function chooseEdition(bookId) {
-        editionMenu.visible = false
         chosenEdition = bookId
         loadDetails()
     }
@@ -99,11 +98,6 @@ InfoPage {
     readonly property bool hasKinds: {
         const kinds = (book.variants || []).map(v => v.kind)
         return kinds.indexOf("ebook") >= 0 && kinds.indexOf("audiobook") >= 0
-    }
-    // The chosen kind's editions, when it has more than one to choose from
-    readonly property var kindEditions: {
-        const ofKind = editions.editionsOf(kind)
-        return ofKind.length > 1 ? ofKind : []
     }
     // The edition described: the one chosen, else the kind's starting one, else until the
     // editions are known one on the device, else the version's record
@@ -203,14 +197,12 @@ InfoPage {
                 }
             }
             InfoField {
-                id: editionField
                 objectName: "editionField"
                 width: fields.width
                 label: qsTr("Edition")
-                value: (page.kindEditions.find(e => e.bookId === page.editionId) || {label: ""}).label
+                value: editions.label(page.editionId)
                 tappable: true
-                dropDown: true
-                onClicked: editionMenu.open()
+                onClicked: page.booksOfChosen("editions", [String(page.book.id)])
             }
             InfoField {
                 objectName: "fileField"
@@ -450,46 +442,6 @@ InfoPage {
                         actions.visible = false
                         page.chosenEdition = page.editionId
                         page.deleteChosen(page.editionBook, page.hasKinds ? page.kind : "")
-                    }
-                }
-            }
-        }
-        ,
-
-        // The kind's editions, dropping down from the Edition field. Tapping outside closes it.
-        Item {
-            id: editionMenu
-            objectName: "editionMenu"
-            anchors.fill: parent
-            visible: false
-
-            // The field's bottom right corner, where the menu hangs from
-            property point corner
-            function open() {
-                corner = editionField.mapToItem(editionMenu, editionField.width,
-                                                editionField.height - Units.dp(18))
-                visible = true
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: editionMenu.visible = false
-            }
-
-            // Its right edge level with the field's, unless that puts it off the page
-            PopupMenu {
-                x: Math.max(Units.dp(11), editionMenu.corner.x - width)
-                y: editionMenu.corner.y
-                sidePadding: 0
-
-                Repeater {
-                    model: editionMenu.visible ? page.kindEditions : []
-                    OptionMenuItem {
-                        required property var modelData
-                        objectName: "edition " + modelData.label
-                        text: modelData.label + " · " + Format.formats(modelData.formats)
-                        checked: modelData.bookId === page.editionId
-                        onClicked: page.chooseEdition(modelData.bookId)
                     }
                 }
             }

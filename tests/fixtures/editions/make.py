@@ -89,7 +89,9 @@ def summary(book):
         "status": "present", "isLead": book.get("lead", False), "editionName": book.get("edition"),
         "publisher": book["publisher"], "publishedYear": book["year"], "originalPublishedYear": 1965
         if book.get("series") == "Dune" else book["year"], "narrators": book.get("narrators", []),
-        "coverUpdatedAt": None, "progress": book.get("progress"), "lastReadAt": book.get("lastReadAt"),
+        "coverUpdatedAt": "2026-01-03T10:00:00.000Z",
+        "progress": {"percentage": book["progress"], "finished": book["progress"] >= 100} if "progress" in book else None,
+        "lastReadAt": book.get("lastReadAt"),
     }
 
 

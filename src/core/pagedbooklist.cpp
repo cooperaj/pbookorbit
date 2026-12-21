@@ -305,6 +305,16 @@ void PagedBookList::showListedBooks()
         rows.append(row);
     }
 
+    showRows(rows, true);
+}
+
+void PagedBookList::showRows(const QVariantList &rows, bool keepSections)
+{
+    if (!keepSections) {
+        m_sections = Sections::None;
+        clearJumpSections();
+    }
+
     // Everything is already loaded
     m_listGeneration = m_queryGeneration;
     m_total = rows.size();

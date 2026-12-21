@@ -79,8 +79,14 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions);
 // gets a version still to be looked up, {kind, format, bookId, editionIds}, without fileId,
 // sizeBytes or book: editionIds are those editions, bookId the first. With dayField
 // ("addedAt" or "lastOpenedAt") the row's section is the day of that date ("yyyy-MM-dd",
-// labelled "yyyy/MM/dd"), or "never".
+// labelled "yyyy/MM/dd"), or "never". editionsLibraryId is libraryId, where the row's
+// Editions list starts.
 QVariantMap row(const QVariantMap &book, const QString &dayField = {}, int libraryId = -1);
+// A list row for one of a work's editions (from editions()), as the Editions list shows one
+// it has no record of: its own title (the work's if it has none) with the work's authors
+// (details are the work's details, from another edition), its progress, its formats, and a
+// version still to be looked up for each of its kinds. No other editions are merged into it.
+QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, int libraryId);
 
 // Read, skimmed or at 100%, which a row shows as "Completed"
 bool isFinished(const QVariantMap &book);

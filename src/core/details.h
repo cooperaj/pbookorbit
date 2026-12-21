@@ -23,6 +23,9 @@ public:
     // Saves the details of a book just downloaded: those fetched this session, else fetched
     // now (see loadBook)
     void saveDownloaded(int bookId);
+    // A book's details: as last fetched this session, if among the last few, else as saved,
+    // else none
+    QVariantMap latestBookDetails(int bookId) const;
     // Fetches an author's details and emits authorDetails(), with the saved ones (or none)
     // on failure
     Q_INVOKABLE void loadAuthor(int authorId);
@@ -38,7 +41,8 @@ signals:
     void savedBooksChanged();
 
 private:
-    // Books' details remembered from loadBook(), for saveDownloaded(), at most this many
+    // Books' details remembered from loadBook(), for saveDownloaded() and latestBookDetails(), at most
+    // this many
     static constexpr int REMEMBERED_BOOKS = 10;
 
     Session *m_session;

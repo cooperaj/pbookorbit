@@ -332,42 +332,17 @@ AppTestCase {
         return fakeServer.requests.filter(r => r.method === "GET" && r.path === path).length
     }
 
-    // The Edition menu's items, top to bottom
-    function editionMenuItems(info) {
-        tap("editionField", info)
-        const menu = find("editionMenu", info)
-        verify(menu.visible, "the menu opens")
-        const column = find("edition Ace · 1990", menu).parent
-        waitForItemPolished(column)
-        const items = []
-        for (const item of column.children) {
-            if (item.visible && item.text !== undefined)
-                items.push(item)
-        }
-        items.sort((a, b) => a.y - b.y)
-        return items.map(item => item.text + (item.checked ? " (chosen)" : ""))
-    }
-
-    // The page starts on the row's own edition, and the menu lists the others in
-    // BookOrbit's order: the main edition, then the one read, then the newest
-    function test_chooseAnotherEdition() {
+    // It names the edition shown, and isn't there for a book with no other editions
+    function test_theEditionFieldNamesTheEditionShown() {
         openEditions()
-        const info = openInfo("Dune")
+
+        let info = openInfo("Dune")
         tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
-        compare(editionMenuItems(info), ["50th Anniversary · EPUB", "Chilton Books · 1965 · EPUB (chosen)",
-                                         "Ace · 1990 · PDF", "Heyne · 1967 · EPUB"])
+        tap("backButton", info)
+        info = openInfo("Hyperion")
 
-        tap("edition Ace · 1990", find("editionMenu", info))
-
-        verify(!find("editionMenu", info).visible, "the menu closes")
-        compare(field(info, "editionField"), "Ace · 1990")
-        tryCompare(find("publisherField", info), "value", "Ace")
-        compare(cell(info, "fileCells", "Format"), "PDF")
-        compare(cell(info, "fileCells", "Size"), "5.0 MB")
-        compare(info.title, "Book info / Dune", "the header keeps the row's title")
-        compare(asked("/api/v1/books/1"), 1)
-        compare(asked("/api/v1/books/42"), 1)
-        compare(asked("/api/v1/books/41"), 0, "only the editions shown")
+        tryVerify(() => field(info, "publisherField") !== "", 5000, "the details load")
+        verify(!find("editionField", info).visible)
     }
 
     // In a list of every library Dune has its audiobooks too, starting on the first in
@@ -389,35 +364,32 @@ AppTestCase {
         compare(asked("/api/v1/books/40"), 0, "not the edition it doesn't start on")
     }
 
-    // Dungeon Crawler Carl's ebook and audiobook are one edition each
-    function test_noEditionFieldForOneEditionOfAKind() {
+    // Dungeon Crawler Carl's ebook and audiobook are editions of their own
+    function test_eachKindsEdition() {
         openEditions()
         const info = openInfo("Dungeon Crawler Carl")
-        tryVerify(() => field(info, "publisherField") !== "", 5000, "the details load")
-        verify(!find("editionField", info).visible, "the ebook's")
+        tryCompare(find("editionField", info), "value", "Ace · 2020")
 
         tap("audiobookHalf", info)
 
         tryCompare(find("publisherField", info), "value", "Soundbooth Theater")
         compare(cell(info, "fileCells", "Format"), "M4B")
-        verify(!find("editionField", info).visible, "the audiobook's")
+        compare(field(info, "editionField"), "Jeff Hays")
     }
 
-    // An edition on the device comes first, and Delete deletes only the one shown
-    function test_deleteOnlyTheChosenEdition() {
+    // With two editions on the device, the first in BookOrbit's order shows, and Delete
+    // deletes only it
+    function test_deleteOnlyTheEditionShown() {
         openEditions({books: [edition(1, "Dune.epub"), edition(42, "Dune.pdf")]})
         const info = openInfo("Dune")
         tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
-        tap("editionField", info)
-        tap("edition Ace · 1990", find("editionMenu", info))
-        verify(field(info, "fileField").endsWith("Books/Dune.pdf"), field(info, "fileField"))
-        tryVerify(() => cell(info, "fileCells", "Format") === "PDF", 5000, "its details arrive")
+        verify(field(info, "fileField").endsWith("Books/Dune.epub"), field(info, "fileField"))
 
         tap("deleteBook", chooseAction(info))
         tapText("Yes", find("deleteDialog"))
 
-        compare(testApp.filesIn("Books"), ["Dune.epub"])
-        compare(field(info, "editionField"), "Ace · 1990", "it stays on the edition")
+        compare(testApp.filesIn("Books"), ["Dune.pdf"])
+        compare(field(info, "editionField"), "Chilton Books · 1965", "it stays on the edition")
     }
 
     function test_anEditionOnTheDeviceIsShownFirst() {

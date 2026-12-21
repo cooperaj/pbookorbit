@@ -149,6 +149,7 @@ private slots:
 
         QCOMPARE(shown.value("formats").toStringList(), formats);
         QCOMPARE(shown.value("editionIds").toList(), editionIds);
+        QCOMPARE(shown.value("editionsLibraryId").toInt(), libraryId);
         const QVariantList variants = shown.value("variants").toList();
         QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));
         QCOMPARE(variants.first().toMap().value("fileId").toInt(), 11);
@@ -160,6 +161,33 @@ private slots:
     }
 
     // An edition opened from its details keeps its link, so its download saves its work
+    // An edition the Editions list has no record of: itself alone, with the work's authors,
+    // and its files to look up
+    void editionRowIsTheEditionAlone()
+    {
+        const QVariantMap edition{{"bookId", 42}, {"libraryId", 1}, {"title", QVariant()},
+                                  {"formats", QStringList{"m4b", "pdf"}}, {"coverUpdatedAt", "2026-01-03T10:00:00.000Z"},
+                                  {"progress", QVariantMap{{"percentage", 30}, {"finished", false}}}};
+        const QVariantMap details{{"id", 1}, {"title", "Dune"},
+                                  {"authors", QVariantList{QVariantMap{{"name", "Frank Herbert"}}}}};
+
+        const QVariantMap shown = editionRow(edition, details, 1);
+
+        QCOMPARE(shown.value("id").toInt(), 42);
+        QCOMPARE(shown.value("title").toString(), QString("Dune"));
+        QCOMPARE(shown.value("authors").toStringList(), QStringList{"Frank Herbert"});
+        QCOMPARE(shown.value("coverVersion").toString(), QString("2026-01-03T10:00:00.000Z"));
+        QCOMPARE(shown.value("statusText").toString(), QString("30% read"));
+        QCOMPARE(shown.value("formats").toStringList(), (QStringList{"pdf", "m4b"}));
+        QCOMPARE(shown.value("editionIds").toList(), QVariantList{42});
+        const QVariantList variants = shown.value("variants").toList();
+        QCOMPARE(variants.size(), 2);
+        for (const QVariant &variant : variants) {
+            QCOMPARE(variant.toMap().value("editionIds").toList(), QVariantList{42});
+            QVERIFY(!variant.toMap().contains("fileId"));
+        }
+    }
+
     void entryFromDetailsKeepsItsLink()
     {
         const QVariantMap details{{"id", 41}, {"title", "Dune"}, {"linkGroupId", 7}, {"linkedBooks", QVariantList{

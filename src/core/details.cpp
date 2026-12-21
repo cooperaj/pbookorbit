@@ -48,6 +48,15 @@ void Details::saveDownloaded(int bookId)
     loadBook(bookId);
 }
 
+QVariantMap Details::latestBookDetails(int bookId) const
+{
+    for (const auto &[id, details] : std::as_const(m_recentBooks)) {
+        if (id == bookId)
+            return details;
+    }
+    return m_database->bookDetails(bookId);
+}
+
 void Details::loadAuthor(int authorId)
 {
     // Quiet: offline, the page shows what was saved

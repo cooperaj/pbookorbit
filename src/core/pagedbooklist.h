@@ -79,6 +79,9 @@ protected:
     void loadPage(int page);
     // Lists onlyBooks: filtered, sorted and sectioned locally, matching the server's lists
     void showListedBooks();
+    // Shows rows that are all loaded at once. Unless keepSections, with no sections; with it,
+    // sectioned as showListedBooks() set them up.
+    void showRows(const QVariantList &rows, bool keepSections = false);
     // Saves the list's first rows, if it's cached and they've changed
     void saveCache();
     void setError(const QString &error);

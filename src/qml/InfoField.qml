@@ -6,8 +6,7 @@ import "format.js" as Format
 // grey line below; nothing if there's no value. A tappable field has a chevron on the
 // right, inverts while pressed like InfoCells' cells, and sends clicked(). A link field
 // (web address) underlines its value instead; only the text is tappable, inverting while
-// pressed, and it sends linkClicked(). A drop-down field is a tappable one with the
-// arrow_down icon instead of the chevron, for a field that opens a menu of choices. A value that's HTML (see Format.isHtml) shows as
+// pressed, and it sends linkClicked(). A value that's HTML (see Format.isHtml) shows as
 // rich text, anything else as plain text.
 Item {
     id: field
@@ -15,7 +14,6 @@ Item {
     property string value
     property bool showLine: true
     property bool tappable: false
-    property bool dropDown: false
     property bool link: false
     signal clicked()
     signal linkClicked()
@@ -80,17 +78,9 @@ Item {
     // Level with the label and value
     Chevron {
         id: chevron
-        visible: field.tappable && !field.dropDown
+        visible: field.tappable
         inverted: mouse.pressed
         anchors.right: parent.right
-        y: (valueText.y + valueText.height - height) / 2
-    }
-    ThemeIcon {
-        objectName: "dropDownArrow"
-        visible: field.tappable && field.dropDown
-        name: "arrow_down"
-        inverted: mouse.pressed
-        anchors.horizontalCenter: chevron.horizontalCenter
         y: (valueText.y + valueText.height - height) / 2
     }
     TapArea {

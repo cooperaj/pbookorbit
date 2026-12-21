@@ -1,6 +1,7 @@
 #include "core/booklists.h"
 #include "core/bookrecords.h"
 #include "core/database.h"
+#include "core/details.h"
 #include "core/recentsearches.h"
 #include "core/session.h"
 
@@ -139,6 +140,14 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
     m_field = field;
     m_values = values;
     m_libraryId = libraryId;
+    if (field == "editions") {
+        // Never cached: they come from details already in hand
+        m_cacheName.clear();
+        setSortAndFilter(sortField, descending, formats, localOnly);
+        restartPages();
+        showEditions();
+        return;
+    }
     m_cacheName = "booksOf:" + field + ":" + QJsonDocument(QJsonArray::fromStringList(values)).toJson(QJsonDocument::Compact);
     if (libraryId >= 0)
         m_cacheName += QString(":%1").arg(libraryId);
@@ -161,6 +170,63 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
 
     setSortAndFilter(sortField, descending, formats, localOnly);
     refresh();
+}
+
+void BooksOf::showEditions()
+{
+    const int bookId = m_values.value(0).toInt();
+    const QVariantMap details = m_details->latestBookDetails(bookId);
+    // Offline, where no library can be chosen, all of them
+    const int libraryId = m_session->online() ? m_libraryId : -1;
+    QHash<int, QVariantMap> onDevice;
+    for (const QVariant &value : std::as_const(m_localBooks)) {
+        const QVariantMap book = value.toMap();
+        onDevice.insert(book.value("id").toInt(), book);
+    }
+
+    QVariantList rows;
+    for (const QVariant &value : editions(details)) {
+        const QVariantMap edition = value.toMap();
+        const int id = edition.value("bookId").toInt();
+        if (libraryId >= 0 && edition.value("libraryId").toInt() != libraryId)
+            continue;
+        if (m_onlyListed && !onDevice.contains(id))
+            continue;
+        const QStringList formats = edition.value("formats").toStringList();
+        if (!m_formats.isEmpty() && std::none_of(formats.cbegin(), formats.cend(), [this](const QString &format) {
+                return m_formats.contains(format);
+            }))
+            continue;
+
+        // The edition alone, so without its links
+        QVariantMap shown;
+        if (onDevice.contains(id) || id == bookId) {
+            QVariantMap record = onDevice.contains(id) ? onDevice.value(id) : entryFromDetails(details);
+            record.remove("linked");
+            // Details have no progress, but its summary does
+            const QVariantMap progress = edition.value("progress").toMap();
+            if (!onDevice.contains(id) && !progress.isEmpty())
+                record.insert("readingProgress", progress.value("percentage"));
+            shown = row(record, QString(), m_libraryId);
+        } else {
+            shown = editionRow(edition, details, m_libraryId);
+        }
+        shown.insert("seriesText", edition.value("label"));
+        rows.append(shown);
+    }
+
+    showRows(rows);
+}
+
+void BooksOf::setLocalBooks(const QVariantList &books)
+{
+    if (m_field != "editions") {
+        PagedBookList::setLocalBooks(books);
+        return;
+    }
+    m_localBooks = books;
+    restartPages();
+    showEditions();
 }
 
 void BooksOf::setPaths()

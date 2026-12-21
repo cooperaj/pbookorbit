@@ -20,13 +20,13 @@ QtObject {
     readonly property var ownDetails: detailsById[book.id]
     // Whether the editions are known: the row's own details are in
     readonly property bool ready: ownDetails !== undefined
-    // The row's editions in BookOrbit's order (see bookrecords::editions()), or empty until ready
-    // and for a book with no other editions
+    // Every edition of the work in BookOrbit's order (see bookrecords::editions()), in any
+    // library, or empty until ready and for a book with no other editions
+    readonly property var allEditions: ready ? bookOrbit.editions(ownDetails) : []
+    // The row's editions among them, those in its library
     readonly property var editions: {
-        if (!ready)
-            return []
         const ids = book.editionIds || [book.id]
-        return bookOrbit.editions(ownDetails).filter(e => ids.indexOf(e.bookId) >= 0)
+        return allEditions.filter(e => ids.indexOf(e.bookId) >= 0)
     }
 
     // Forgets the details, for a row shown again or another row
@@ -66,14 +66,16 @@ QtObject {
         return Books.startingEdition(editions, kind, book.id, downloads)
     }
 
-    // An edition as a list row: the row itself for its own record, else one from the
-    // edition's details, else the stored record of a version of the row (offline), or null
-    // until its details arrive
+    // An edition as a list row: the row itself for its own record (or once they're in, one
+    // from its details if the row has no file, as an Editions list's rows have none), else one
+    // from the edition's details, else the stored record of a version of the row (offline),
+    // or null until its details arrive
     function entry(bookId) {
-        if (bookId === book.id)
-            return book
         const details = detailsById[bookId]
-        if (details !== undefined && details.id === bookId)
+        const fromDetails = details !== undefined && details.id === bookId
+        if (bookId === book.id && (!fromDetails || (book.variants || []).some(v => v.fileId !== undefined)))
+            return book
+        if (fromDetails)
             return bookOrbit.bookRow(details)
         const variant = (book.variants || []).find(v => v.bookId === bookId && v.book)
         return variant ? variant.book : null
