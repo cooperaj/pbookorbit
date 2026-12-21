@@ -402,7 +402,8 @@ AppTestCase {
         compare(asked("/api/v1/books/43"), 1)
     }
 
-    // Its files are known from the details the page has, so the dialog asks for nothing
+    // Its files are known from the details the page has, so the dialog asks for no details.
+    // Other requests, such as the edition's cover, can arrive at any time.
     function test_downloadTheEditionShown() {
         openEditions()
         bookRow("Dune")
@@ -410,11 +411,11 @@ AppTestCase {
         const info = openInfo("Dune", "booksOfList")
         tap("audiobookHalf", info)
         tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
-        const before = fakeServer.requests.length
 
         tap("download", chooseAction(info))
 
         expectText("Download MP3, 581.7 MB to the Audio Books folder and open it?\n\n8.0 GB free")
-        compare(fakeServer.requests.length, before, "no request")
+        compare(asked("/api/v1/books/44"), 1, "the edition's details, for the page only")
+        compare(asked("/api/v1/books/1"), 1, "the row's, for the page only")
     }
 }
