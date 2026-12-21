@@ -104,8 +104,49 @@ book_info() {
     stop
 }
 
+# Dune's Book info with its Edition menu open
+edition_menu() {
+    start
+    hold 256 230
+    tap 420 222 4
+    tap 500 410
+    shot edition-menu
+    stop
+}
+
+# Dune's Book info from a view of every library, on the audiobook
+book_info_audiobook() {
+    start
+    tap 390 790
+    tap 300 225
+    hold 256 230
+    tap 420 222 4
+    tap 345 451 4
+    shot book-info-audiobook
+    stop
+}
+
+# Dungeon Crawler Carl's Book info: an ebook and an audiobook, one edition each
+book_info_carl() {
+    start
+    hold 256 320
+    tap 420 313 4
+    shot book-info-carl
+    stop
+}
+
+# Project Hail Mary's Book info: one record with an ebook and an audiobook
+book_info_hail_mary() {
+    start
+    hold 256 500
+    tap 420 493 4
+    shot book-info-hail-mary
+    stop
+}
+
 screens=("$@")
-[ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info audiobooks)
+[ ${#screens[@]} -gt 0 ] || screens=(library series authors series-books book-info edition-menu book-info-audiobook book-info-carl
+                                        book-info-hail-mary audiobooks)
 for screen in "${screens[@]}"; do
     "${screen//-/_}"
 done

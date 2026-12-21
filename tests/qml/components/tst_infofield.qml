@@ -46,6 +46,16 @@ UiTestCase {
         compare(clicks.count, 1)
     }
 
+    // A drop-down field has the arrow_down icon instead of the chevron
+    function test_dropDownFieldHasAnArrow() {
+        make({tappable: true, dropDown: true})
+
+        mouseClick(root, root.width / 2, 10)
+
+        compare(clicks.count, 1)
+        verify(findChild(root, "dropDownArrow").visible)
+    }
+
     function test_plainFieldIgnoresTaps() {
         make()
 

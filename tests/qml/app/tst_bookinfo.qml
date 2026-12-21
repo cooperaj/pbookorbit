@@ -35,8 +35,8 @@ AppTestCase {
     }
 
     // Opens the book's info page from its menu, and returns it
-    function openInfo(title) {
-        tap("bookInfo", holdBook(title))
+    function openInfo(title, listName) {
+        tap("bookInfo", holdBook(title, listName))
         const info = find("bookInfoPage")
         verify(info.visible, "the info page shows")
         return info
@@ -322,52 +322,111 @@ AppTestCase {
         expectOpenedInReader("/Books/Dune.epub", "eink-reader.app")
     }
 
-    // Other editions BookOrbit links to Dune: the main one first, then ebooks before
-    // audiobooks, each labelled by its edition name, an audiobook's narrator, or publisher
-    // and year
-    function test_otherEditionsAreListed() {
-        openMenuLibrary()
-        fakeServer.respond("GET", "/api/v1/books/1", 200, "books/dune-editions-details.json")
-
-        const info = openInfo("Dune")
-
-        tryVerify(() => find("editionsHeading", info).visible, 5000, "Other editions shows")
-        compare(info.editions.map(e => e.label + ": " + e.formats.join()),
-                ["50th Anniversary: epub", "Ace · 1990: pdf", "Scott Brick: m4b"])
-        compare(field(info, "edition Scott Brick"), "M4B")
+    // Linked editions, from tests/fixtures/editions: Dune has four ebook editions in Books
+    // and two audiobooks in Audiobooks
+    function edition(id, file) {
+        return {id: id, title: "Dune", authors: ["Frank Herbert"], file: file}
     }
 
-    // Tapping one shows its own page, from its details
-    function test_tappingAnEditionShowsItsPage() {
-        openMenuLibrary()
-        fakeServer.respond("GET", "/api/v1/books/1", 200, "books/dune-editions-details.json")
-        fakeServer.respond("GET", "/api/v1/books/40", 200, "books/dune-audiobook-details.json")
+    function asked(path) {
+        return fakeServer.requests.filter(r => r.method === "GET" && r.path === path).length
+    }
+
+    // The Edition menu's items, top to bottom
+    function editionMenuItems(info) {
+        tap("editionField", info)
+        const menu = find("editionMenu", info)
+        verify(menu.visible, "the menu opens")
+        const column = find("edition Ace · 1990", menu).parent
+        waitForItemPolished(column)
+        const items = []
+        for (const item of column.children) {
+            if (item.visible && item.text !== undefined)
+                items.push(item)
+        }
+        items.sort((a, b) => a.y - b.y)
+        return items.map(item => item.text + (item.checked ? " (chosen)" : ""))
+    }
+
+    // The page starts on the row's own edition, and the menu lists the others in
+    // BookOrbit's order: the main edition, then the one read, then the newest
+    function test_chooseAnotherEdition() {
+        openEditions()
         const info = openInfo("Dune")
-        tryVerify(() => find("editionsHeading", info).visible, 5000, "Other editions shows")
+        tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
+        compare(editionMenuItems(info), ["50th Anniversary · EPUB", "Chilton Books · 1965 · EPUB (chosen)",
+                                         "Ace · 1990 · PDF", "Heyne · 1967 · EPUB"])
 
-        const edition = find("edition Scott Brick", info)
-        const content = find("content", info)
-        content.contentY = Math.min(edition.mapToItem(content.contentItem, 0, 0).y,
-                                    Math.max(0, content.contentHeight - content.height))
-        mouseClick(edition)
+        tap("edition Ace · 1990", find("editionMenu", info))
 
-        tryVerify(() => info.book.id === 40, 5000, "the audiobook edition's page shows")
-        compare(field(info, "authorField"), "Frank Herbert")
+        verify(!find("editionMenu", info).visible, "the menu closes")
+        compare(field(info, "editionField"), "Ace · 1990")
+        tryCompare(find("publisherField", info), "value", "Ace")
+        compare(cell(info, "fileCells", "Format"), "PDF")
+        compare(cell(info, "fileCells", "Size"), "5.0 MB")
+        compare(info.title, "Book info / Dune", "the header keeps the row's title")
+        compare(asked("/api/v1/books/1"), 1)
+        compare(asked("/api/v1/books/42"), 1)
+        compare(asked("/api/v1/books/41"), 0, "only the editions shown")
+    }
+
+    // In a list of every library Dune has its audiobooks too, starting on the first in
+    // BookOrbit's order
+    function test_anotherEditionsAudiobook() {
+        openEditions()
+        bookRow("Dune")
+        root.openBooksOf("series", ["Dune"])
+        const info = openInfo("Dune", "booksOfList")
+        verify(find("kindSwitch", info).visible, "a switch between the kinds")
+        compare(info.kind, "ebook", "the row's own")
+
+        tap("audiobookHalf", info)
+
+        tryCompare(find("editionField", info), "value", "Full Cast")
+        tryVerify(() => cell(info, "fileCells", "Format") === "MP3", 5000, "its details arrive")
+        compare(cell(info, "fileCells", "Size"), "581.7 MB")
+        compare(asked("/api/v1/books/44"), 1)
+        compare(asked("/api/v1/books/40"), 0, "not the edition it doesn't start on")
+    }
+
+    // Dungeon Crawler Carl's ebook and audiobook are one edition each
+    function test_noEditionFieldForOneEditionOfAKind() {
+        openEditions()
+        const info = openInfo("Dungeon Crawler Carl")
+        tryVerify(() => field(info, "publisherField") !== "", 5000, "the details load")
+        verify(!find("editionField", info).visible, "the ebook's")
+
+        tap("audiobookHalf", info)
+
+        tryCompare(find("publisherField", info), "value", "Soundbooth Theater")
         compare(cell(info, "fileCells", "Format"), "M4B")
-        // Its own other edition, the ebook it was opened from
-        tryVerify(() => info.editions.length === 1, 5000, "its own editions")
-        compare(info.editions[0].label, "Chilton Books · 1965")
-        verify(find("download", chooseAction(info)).visible, "it can be downloaded")
+        verify(!find("editionField", info).visible, "the audiobook's")
     }
 
-    // A book that isn't linked has none
-    function test_aBookWithoutOtherEditionsShowsNone() {
-        openMenuLibrary()
+    // An edition on the device comes first, and Delete deletes only the one shown
+    function test_deleteOnlyTheChosenEdition() {
+        openEditions({books: [edition(1, "Dune.epub"), edition(42, "Dune.pdf")]})
+        const info = openInfo("Dune")
+        tryCompare(find("editionField", info), "value", "Chilton Books · 1965")
+        tap("editionField", info)
+        tap("edition Ace · 1990", find("editionMenu", info))
+        verify(field(info, "fileField").endsWith("Books/Dune.pdf"), field(info, "fileField"))
+        tryVerify(() => cell(info, "fileCells", "Format") === "PDF", 5000, "its details arrive")
+
+        tap("deleteBook", chooseAction(info))
+        tapText("Yes", find("deleteDialog"))
+
+        compare(testApp.filesIn("Books"), ["Dune.epub"])
+        compare(field(info, "editionField"), "Ace · 1990", "it stays on the edition")
+    }
+
+    function test_anEditionOnTheDeviceIsShownFirst() {
+        openEditions({books: [edition(43, "Der Wüstenplanet.epub")]})
 
         const info = openInfo("Dune")
 
-        tryVerify(() => field(info, "publisherField") === "Chilton Books", 5000, "the details load")
-        verify(!find("editionsHeading", info).visible)
-        compare(info.editions, [])
+        tryCompare(find("editionField", info), "value", "Heyne · 1967")
+        verify(field(info, "fileField").endsWith("Books/Der Wüstenplanet.epub"))
+        compare(asked("/api/v1/books/43"), 1)
     }
 }

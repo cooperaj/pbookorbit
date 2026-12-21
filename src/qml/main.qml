@@ -284,7 +284,7 @@ Window {
     // Opened from a book's info page, which is above the books-of page, so closes it. Back
     // reopens it.
     function openBooksOfFromInfo(field, values) {
-        const info = { book: bookInfoPage.book, kind: bookInfoPage.kind }
+        const info = { book: bookInfoPage.book, kind: bookInfoPage.kind, edition: bookInfoPage.chosenEdition }
         showingInfo = false
         openBooksOf(field, values)
         booksOfBack[booksOfBack.length - 1].info = info
@@ -304,6 +304,8 @@ Window {
                 bookInfoPage.show(previous.info.book)
             if (bookInfoPage.kind !== previous.info.kind)
                 bookInfoPage.choose(previous.info.kind)
+            if (bookInfoPage.chosenEdition !== previous.info.edition)
+                bookInfoPage.chooseEdition(previous.info.edition)
             showingInfo = true
         }
     }

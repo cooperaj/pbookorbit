@@ -28,8 +28,8 @@ QtObject {
                     .filter(e => ids.indexOf(e.bookId) >= 0)
     }
 
-    // A new row forgets the last one's details
-    onBookChanged: {
+    // Forgets the details, for a row shown again or another row
+    function reset() {
         detailsById = {}
         requested = {}
     }
@@ -60,22 +60,28 @@ QtObject {
     }
 
     // An edition as a list row: the row itself for its own record, else one from the
-    // edition's details, or null until they arrive
+    // edition's details, else the stored record of a version of the row (offline), or null
+    // until its details arrive
     function entry(bookId) {
         if (bookId === book.id)
             return book
         const details = detailsById[bookId]
-        return details === undefined ? null : bookOrbit.bookRow(details)
+        if (details !== undefined && details.id === bookId)
+            return bookOrbit.bookRow(details)
+        const variant = (book.variants || []).find(v => v.bookId === bookId && v.book)
+        return variant ? variant.book : null
     }
 
-    // An edition's version of a kind, {bookId, fileId, format, sizeBytes, kind, book}, or
-    // null until its files are known or if it has none of that kind
+    // An edition's version of a kind, {bookId, fileId, format, sizeBytes, kind, book}, from
+    // the row's versions or the edition's details, or null until its files are known or if
+    // it has none of that kind
     function version(bookId, kind) {
+        const known = v => v.bookId === bookId && v.kind === kind && v.fileId !== undefined
+        const own = (book.variants || []).find(known)
+        if (own)
+            return own
         const row = entry(bookId)
-        if (row === null)
-            return null
-        return (row.variants || []).find(v => v.bookId === bookId && v.kind === kind
-                                              && v.fileId !== undefined) || null
+        return row === null ? null : (row.variants || []).find(known) || null
     }
 
     readonly property Connections detailsArrive: Connections {
