@@ -3,7 +3,8 @@ import "../helpers"
 
 // Deleting a downloaded book from the device, from its menu. Deleting removes the book's
 // files and their records, and asks the system library to drop them. The server has Dune
-// (an ebook), The Martian (an audiobook) and Project Hail Mary (both).
+// (an ebook), The Martian (an audiobook) and Project Hail Mary (both), and the books with
+// linked editions are tests/fixtures/editions'.
 AppTestCase {
     name: "DeletingBooks"
 
@@ -120,5 +121,15 @@ AppTestCase {
         expectOnDevice("Dune", "epub")
         tapText("Close")
         expectNoText("Couldn't delete Dune from your device.")
+    }
+
+    // Deleting from the list deletes the row's editions on the device
+    function test_deleteFromTheListDeletesEveryEdition() {
+        openLinkedLibrary({books: [onDevice(duneEdition(1), "Dune.epub"), onDevice(duneEdition(42), "Dune.pdf")]})
+
+        tapText("Delete", holdBook("Dune"))
+        tapText("Yes", find("deleteDialog"))
+
+        compare(testApp.filesIn("Books"), [])
     }
 }

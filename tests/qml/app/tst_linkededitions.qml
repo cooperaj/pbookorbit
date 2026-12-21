@@ -118,8 +118,8 @@ AppTestCase {
     // BookOrbit's lead edition, else the lowest id
     function savedEdition(id, file, details) {
         return onDevice(duneEdition(id), file, {
-            libraryId: 1, seriesName: "Dune", files: [{id: id * 10 + 1, format: "epub", role: "primary", sizeBytes: 1000}],
-            linked: {groupId: 7, memberCount: 3, books: []}, details: details || {}})
+            libraryId: 1, seriesName: "Dune", linked: {groupId: 7, memberCount: 3, books: []},
+            files: [{id: id * 10 + 1, format: "epub", role: "primary", sizeBytes: 1000}], details: details || {}})
     }
     function openOfflineWithDune(opened) {
         const books = [savedEdition(1, "Dune.epub"), savedEdition(41, "Dune 50th.epub", {linkIsLead: true}),
@@ -135,78 +135,5 @@ AppTestCase {
 
     function test_offlineTheLeadEditionShowsWhenNoneWasOpened() {
         compare(openOfflineWithDune({}).id, 41)
-    }
-
-    // Dungeon Crawler Carl's audiobook is another edition, whose file comes with its details
-    function test_aKindOnlyAnotherEditionHasDownloadsFromIt() {
-        openLinkedLibrary()
-
-        mouseClick(bookRow("Dungeon Crawler Carl"))
-
-        expectText("Download the ebook (EPUB, 1.9 MB) or the audiobook (M4B, 476.8 MB) and open it?\n\n8.0 GB free")
-        tapText("Audiobook")
-        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
-        compare(fakeServer.requestsTo("GET", "/api/v1/books/21").length, 1)
-        compare(fakeServer.requestsTo("GET", "/api/v1/books/20").length, 0, "not the row's own, with one edition of each kind")
-    }
-
-    // In a list of every library Dune has two audiobooks. The first in BookOrbit's order is
-    // offered, named, as is the ebook.
-    function test_aKindWithSeveralEditionsOffersTheFirst() {
-        openLinkedLibrary()
-        bookRow("Dune")
-        openSeries("Dune")
-
-        mouseClick(bookRow("Dune", "booksOfList"))
-
-        expectText("Download the ebook (Chilton Books · 1965, EPUB, 1.9 MB) or the audiobook (Full Cast, MP3, 581.7 MB)"
-                   + " and open it?\n\n8.0 GB free")
-        tapText("Audiobook")
-        expectOpenedInPlayer(".mp3")
-        compare(fakeServer.requestsTo("GET", "/api/v1/books/1").length, 1, "the row's own, to put them in order")
-        compare(fakeServer.requestsTo("GET", "/api/v1/books/44").length, 1, "not again once it's downloaded")
-        compare(fakeServer.requestsTo("GET", "/api/v1/books/40").length, 0)
-    }
-
-    // A press before the edition's details are in waits for them
-    function test_aPressWaitsForTheEditionsFile() {
-        openLinkedLibrary()
-        fakeServer.hold("GET", "/api/v1/books/21")
-        mouseClick(bookRow("Dungeon Crawler Carl"))
-        tapText("Audiobook")
-        verify(find("downloadDialog").visible, "it waits")
-
-        fakeServer.release("GET", "/api/v1/books/21")
-
-        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
-    }
-
-    function test_anEditionThatCantBeLookedUpSaysSo() {
-        openLinkedLibrary()
-        fakeServer.respondJson("GET", "/api/v1/books/21", 500, {})
-
-        mouseClick(bookRow("Dungeon Crawler Carl"))
-
-        expectText("Couldn't get the book's files from the server.")
-        tapText("Close")
-    }
-
-    // Tapping a book opens whichever of its editions is on the device
-    function test_aTapOpensAnotherEditionOnTheDevice() {
-        openLinkedLibrary({books: [onDevice(duneEdition(43), "Der Wüstenplanet.epub")]})
-
-        mouseClick(bookRow("Dune"))
-
-        expectOpenedInReader("/Books/Der Wüstenplanet.epub")
-    }
-
-    // Deleting from the list deletes the row's editions on the device
-    function test_deleteFromTheListDeletesEveryEdition() {
-        openLinkedLibrary({books: [onDevice(duneEdition(1), "Dune.epub"), onDevice(duneEdition(42), "Dune.pdf")]})
-
-        tapText("Delete", holdBook("Dune"))
-        tapText("Yes", find("deleteDialog"))
-
-        compare(testApp.filesIn("Books"), [])
     }
 }

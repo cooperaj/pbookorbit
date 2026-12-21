@@ -3,7 +3,8 @@ import "../helpers"
 
 // Reading a book that's on the device: a tap opens it, an ebook in the system's reader and
 // an audiobook in its audiobook player, and Open with in its menu opens it in another app.
-// The server has Dune (an ebook), The Martian (an audiobook) and Project Hail Mary (both).
+// The server has Dune (an ebook), The Martian (an audiobook) and Project Hail Mary (both),
+// and the books with linked editions are tests/fixtures/editions'.
 AppTestCase {
     name: "ReadingBooks"
 
@@ -67,5 +68,14 @@ AppTestCase {
 
         expectText("Book info", menu)
         expectNoText("Open with", menu)
+    }
+
+    // Tapping a book opens whichever of its editions is on the device
+    function test_aTapOpensAnotherEditionOnTheDevice() {
+        openLinkedLibrary({books: [onDevice(duneEdition(43), "Der Wüstenplanet.epub")]})
+
+        mouseClick(bookRow("Dune"))
+
+        expectOpenedInReader("/Books/Der Wüstenplanet.epub")
     }
 }

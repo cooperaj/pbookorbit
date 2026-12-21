@@ -4,8 +4,9 @@ import "../helpers"
 // Getting a book onto the device. Tapping a book that isn't on it offers to download it,
 // and once downloaded it opens: an ebook in the system's reader, an audiobook in its
 // audiobook player. The server has Dune (an ebook), The Martian (an audiobook) and Project
-// Hail Mary (both). The device has 8 GB free unless a test says otherwise. inkview records
-// what's opened, and the library scans asked for, instead of doing them.
+// Hail Mary (both), and the books with linked editions are tests/fixtures/editions'. The
+// device has 8 GB free unless a test says otherwise. inkview records what's opened, and the
+// library scans asked for, instead of doing them.
 AppTestCase {
     name: "GettingBooks"
 
@@ -313,5 +314,59 @@ AppTestCase {
 
         expectOpenedInReader("/Books/Project Hail Mary.epub")
         compare(testApp.filesIn("Audio Books"), [], "not the audiobook")
+    }
+
+    // Dungeon Crawler Carl's audiobook is another edition, whose file comes with its details
+    function test_aKindOnlyAnotherEditionHasDownloadsFromIt() {
+        openLinkedLibrary()
+
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+
+        expectText("Download the ebook (EPUB, 1.9 MB) or the audiobook (M4B, 476.8 MB) and open it?\n\n8.0 GB free")
+        tapText("Audiobook")
+        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/21").length, 1)
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/20").length, 0, "not the row's own, with one edition of each kind")
+    }
+
+    // In a list of every library Dune has two audiobooks. The first in BookOrbit's order is
+    // offered, named, as is the ebook.
+    function test_aKindWithSeveralEditionsOffersTheFirst() {
+        openLinkedLibrary()
+        bookRow("Dune")
+        openSeries("Dune")
+
+        mouseClick(bookRow("Dune", "booksOfList"))
+
+        expectText("Download the ebook (Chilton Books · 1965, EPUB, 1.9 MB) or the audiobook (Full Cast, MP3, 581.7 MB)"
+                   + " and open it?\n\n8.0 GB free")
+        tapText("Audiobook")
+        expectOpenedInPlayer(".mp3")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/1").length, 1, "the row's own, to put them in order")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/44").length, 1, "not again once it's downloaded")
+        compare(fakeServer.requestsTo("GET", "/api/v1/books/40").length, 0)
+    }
+
+    // A press before the edition's details are in waits for them
+    function test_aPressWaitsForTheEditionsFile() {
+        openLinkedLibrary()
+        fakeServer.hold("GET", "/api/v1/books/21")
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+        tapText("Audiobook")
+        verify(find("downloadDialog").visible, "it waits")
+
+        fakeServer.release("GET", "/api/v1/books/21")
+
+        expectOpenedInPlayer("/Audio Books/Dungeon Crawler Carl - Matt Dinniman.m4b")
+    }
+
+    function test_anEditionThatCantBeLookedUpSaysSo() {
+        openLinkedLibrary()
+        fakeServer.respondJson("GET", "/api/v1/books/21", 500, {})
+
+        mouseClick(bookRow("Dungeon Crawler Carl"))
+
+        expectText("Couldn't get the book's files from the server.")
+        tapText("Close")
     }
 }
