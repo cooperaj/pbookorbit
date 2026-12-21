@@ -159,23 +159,25 @@ private slots:
         QVERIFY(!audiobook.contains("fileId"));
     }
 
-    // An edition the Editions list has no record of: itself alone, with the work's authors,
-    // and its files to look up
+    // An edition the device has no record of: itself alone, with the work's authors, its
+    // files to look up and its label
     void editionRowIsTheEditionAlone()
     {
         const QVariantMap edition{{"bookId", 42}, {"libraryId", 1}, {"title", QVariant()},
                                   {"formats", QStringList{"m4b", "pdf"}}, {"coverUpdatedAt", "2026-01-03T10:00:00.000Z"},
-                                  {"progress", QVariantMap{{"percentage", 30}, {"finished", false}}}};
+                                  {"progress", QVariantMap{{"percentage", 30}, {"finished", false}}},
+                                  {"label", "Macmillan Audio · 2007"}};
         const QVariantMap details{{"id", 1}, {"title", "Dune"},
                                   {"authors", QVariantList{QVariantMap{{"name", "Frank Herbert"}}}}};
 
-        const QVariantMap shown = editionRow(edition, details, 1);
+        const QVariantMap shown = editionRow(edition, details, {}, 1);
 
         QCOMPARE(shown.value("id").toInt(), 42);
         QCOMPARE(shown.value("title").toString(), QString("Dune"));
         QCOMPARE(shown.value("authors").toStringList(), QStringList{"Frank Herbert"});
         QCOMPARE(shown.value("coverVersion").toString(), QString("2026-01-03T10:00:00.000Z"));
         QCOMPARE(shown.value("statusText").toString(), QString("30% read"));
+        QCOMPARE(shown.value("seriesText").toString(), QString("Macmillan Audio · 2007"));
         QCOMPARE(shown.value("formats").toStringList(), (QStringList{"pdf", "m4b"}));
         QCOMPARE(shown.value("editionIds").toList(), QVariantList{42});
         const QVariantList variants = shown.value("variants").toList();
@@ -212,7 +214,7 @@ private slots:
         }}});
         QVariantMap shown = row(book);
 
-        addEditions(shown, {record(21, "T", "A", {file(211, "m4b", "primary")})});
+        mergeRecords(shown, {record(21, "T", "A", {file(211, "m4b", "primary")})});
 
         const QVariantList variants = shown.value("variants").toList();
         QCOMPARE(kinds(variants), (QStringList{"ebook", "audiobook"}));

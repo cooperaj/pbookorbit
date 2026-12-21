@@ -68,25 +68,28 @@ QStringList ownFormats(const QVariantMap &book);
 // audiobook's sizeBytes counting all its tracks
 QVariantList formatFiles(const QVariantMap &book);
 
-// Merges other editions of the work that the device has the details of (downloaded ones)
-// into a row's variants and formats. Their versions replace those still to be looked up.
-void addEditions(QVariantMap &row, const QList<QVariantMap> &editions);
+// Merges a work's other records on the device (its downloaded editions) into a row's
+// variants, formats and editionIds. Their versions replace those still to be looked up.
+void mergeRecords(QVariantMap &row, const QList<QVariantMap> &records);
 
-// A list row for a record: statusText, seriesText, variants and formats, and no section
-// start. The variants and formats are its own and those of the editions BookOrbit links it
-// to (linked.books) in libraryId, or in any library for -1; editionIds are its own id and
-// those editions', in BookOrbit's order of ids. A kind only linked editions have
-// gets a version still to be looked up, {kind, format, bookId, editionIds}, without fileId,
-// sizeBytes or book: editionIds are those editions, bookId the first. With dayField
+// A list row for a record: statusText, seriesText, variants, formats and editionIds, and no
+// section start. Its variants, formats and editionIds are its own and those of the editions
+// BookOrbit links it to (linked.books) in libraryId, or in any library for -1, in
+// BookOrbit's order. A kind only linked editions have gets a version still to be looked up,
+// {kind, format, bookId, editionIds}, without fileId, sizeBytes or book: editionIds are
+// those editions, bookId the first. With dayField
 // ("addedAt" or "lastOpenedAt") the row's section is the day of that date ("yyyy-MM-dd",
 // labelled "yyyy/MM/dd"), or "never". editionsLibraryId is libraryId, where the row's
 // Editions list starts.
 QVariantMap row(const QVariantMap &book, const QString &dayField = {}, int libraryId = -1);
-// A list row for one of a work's editions (from editions()), as the Editions list shows one
-// it has no record of: its own title (the work's if it has none) with the work's authors
-// (details are the work's details, from another edition), its progress, its formats, and a
-// version still to be looked up for each of its kinds. No other editions are merged into it.
-QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, int libraryId);
+// A row of the Editions list for one of a work's editions (from editions(), details being
+// the work's details): the edition alone, without its links, its label as its seriesText.
+// From record, its record on the device, if it has one. Else the book the details are of
+// comes from them, with its summary's progress. Else it comes from its summary: its own
+// title (the work's if it has none), the work's authors, its progress and formats, and a
+// version still to be looked up for each of its kinds.
+QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, const QVariantMap &record,
+                       int libraryId);
 
 // Read, skimmed or at 100%, which a row shows as "Completed"
 bool isFinished(const QVariantMap &book);

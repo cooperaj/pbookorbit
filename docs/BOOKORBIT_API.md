@@ -88,8 +88,8 @@ On a 401 the client refreshes and retries the request once.
   ids or sizes, so the app fetches an edition's details before downloading it.
   `bookrecords::editions()` (`bookOrbit.editions()`) names and orders a work's editions
   as the web client's `editionLabels()` and `sortEditions()` do. The Edition field on
-  Book info and the Editions list use it, and `bookrecords::editionRow()` makes a list
-  row from a summary.
+  Book info and the Editions list use it, and `bookrecords::editionRow()` makes an
+  Editions list row, from a summary where the device has no record of the edition.
 - `GET /books/:id/thumbnail` returns the cover.
 - `GET /books/files/:fileId/download` downloads a file.
 

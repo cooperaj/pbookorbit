@@ -174,8 +174,7 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
 
 void BooksOf::showEditions()
 {
-    const int bookId = m_values.value(0).toInt();
-    const QVariantMap details = m_details->latestBookDetails(bookId);
+    const QVariantMap details = m_details->latestBookDetails(m_values.value(0).toInt());
     const int libraryId = m_session->libraryToShow(m_libraryId);
     QHash<int, QVariantMap> onDevice;
     for (const QVariant &value : std::as_const(m_localBooks)) {
@@ -193,22 +192,7 @@ void BooksOf::showEditions()
             continue;
         if (!inChosenFormats(edition.value("formats").toStringList(), m_formats))
             continue;
-
-        // The edition alone, so without its links
-        QVariantMap shown;
-        if (onDevice.contains(id) || id == bookId) {
-            QVariantMap record = onDevice.contains(id) ? onDevice.value(id) : entryFromDetails(details);
-            record.remove("linked");
-            // Details have no progress, but its summary does
-            const QVariantMap progress = edition.value("progress").toMap();
-            if (!onDevice.contains(id) && !progress.isEmpty())
-                record.insert("readingProgress", progress.value("percentage"));
-            shown = row(record, QString(), m_libraryId);
-        } else {
-            shown = editionRow(edition, details, m_libraryId);
-        }
-        shown.insert("seriesText", edition.value("label"));
-        rows.append(shown);
+        rows.append(editionRow(edition, details, onDevice.value(id), m_libraryId));
     }
 
     showRows(rows);

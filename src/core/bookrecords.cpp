@@ -164,15 +164,15 @@ static void ebooksFirst(QVariantList &variants, QStringList &formats)
     });
 }
 
-void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
+void mergeRecords(QVariantMap &row, const QList<QVariantMap> &records)
 {
     QVariantList variants = row.value("variants").toList();
     QStringList formats = row.value("formats").toStringList();
     QVariantList editionIds = row.value("editionIds").toList();
-    for (const QVariantMap &edition : editions) {
-        if (!editionIds.contains(edition.value("id")))
-            editionIds.append(edition.value("id"));
-        for (const QVariant &value : ownVariants(edition)) {
+    for (const QVariantMap &record : records) {
+        if (!editionIds.contains(record.value("id")))
+            editionIds.append(record.value("id"));
+        for (const QVariant &value : ownVariants(record)) {
             const QString kind = value.toMap().value("kind").toString();
             const auto same = std::find_if(variants.begin(), variants.end(), [&kind](const QVariant &v) {
                 return v.toMap().value("kind") == kind;
@@ -182,7 +182,7 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
             else if (!same->toMap().contains("fileId"))
                 *same = value;
         }
-        addNew(formats, ownFormats(edition));
+        addNew(formats, ownFormats(record));
     }
     ebooksFirst(variants, formats);
     row.insert("variants", variants);
@@ -190,31 +190,43 @@ void addEditions(QVariantMap &row, const QList<QVariantMap> &editions)
     row.insert("editionIds", editionIds);
 }
 
-// Adds an edition's formats, and for each of its kinds that isn't in kinds a version to
-// look up from it, or its id to the one for that kind already in toLookUp
-static void addToLookUp(QList<QVariantMap> &toLookUp, QStringList &formats, const QStringList &kinds,
-                        const QVariantMap &edition)
+// An edition summary's formats, lower-case
+static QStringList summaryFormats(const QVariantMap &edition)
 {
-    QStringList editionKinds;
-    for (const QVariant &f : edition.value("formats").toList()) {
-        const QString format = f.toString().toLower();
-        addNew(formats, {format});
-        const QString kind = mediaKind(format);
-        if (kinds.contains(kind) || editionKinds.contains(kind))
-            continue;
-        editionKinds.append(kind);
-        const auto pending = std::find_if(toLookUp.begin(), toLookUp.end(), [&kind](const QVariantMap &v) {
-            return v.value("kind") == kind;
-        });
-        if (pending == toLookUp.end()) {
-            toLookUp.append(QVariantMap{{"kind", kind}, {"format", format}, {"bookId", edition.value("bookId")},
-                                        {"editionIds", QVariantList{edition.value("bookId")}}});
-        } else {
-            QVariantList ids = pending->value("editionIds").toList();
-            ids.append(edition.value("bookId"));
-            pending->insert("editionIds", ids);
+    QStringList formats;
+    for (const QString &format : edition.value("formats").toStringList())
+        addNew(formats, {format.toLower()});
+    return formats;
+}
+
+// A version still to be looked up for each kind of the editions that isn't in kinds:
+// {kind, format, bookId, editionIds}, where editionIds are the editions of that kind and
+// bookId and format are the first one's
+static QVariantList versionsToLookUp(const QList<QVariantMap> &editions, const QStringList &kinds)
+{
+    QList<QVariantMap> versions;
+    for (const QVariantMap &edition : editions) {
+        QStringList editionKinds;
+        for (const QString &format : summaryFormats(edition)) {
+            const QString kind = mediaKind(format);
+            if (kinds.contains(kind) || editionKinds.contains(kind))
+                continue;
+            editionKinds.append(kind);
+
+            const auto pending = std::find_if(versions.begin(), versions.end(), [&kind](const QVariantMap &v) {
+                return v.value("kind") == kind;
+            });
+            if (pending == versions.end()) {
+                versions.append(QVariantMap{{"kind", kind}, {"format", format}, {"bookId", edition.value("bookId")},
+                                            {"editionIds", QVariantList{edition.value("bookId")}}});
+            } else {
+                QVariantList ids = pending->value("editionIds").toList();
+                ids.append(edition.value("bookId"));
+                pending->insert("editionIds", ids);
+            }
         }
     }
+    return QVariantList(versions.cbegin(), versions.cend());
 }
 
 // The linked editions' ids and formats, and a version to look up for each kind the record
@@ -226,16 +238,16 @@ static void addLinkedEditions(QVariantList &variants, QStringList &formats, QVar
     for (const QVariant &variant : std::as_const(variants))
         kinds.append(variant.toMap().value("kind").toString());
 
-    QList<QVariantMap> toLookUp;
+    QList<QVariantMap> inLibrary;
     for (const QVariant &value : book.value("linked").toMap().value("books").toList()) {
         const QVariantMap edition = value.toMap();
         if (libraryId >= 0 && edition.value("libraryId").toInt() != libraryId)
             continue;
         editionIds.append(edition.value("bookId"));
-        addToLookUp(toLookUp, formats, kinds, edition);
+        addNew(formats, summaryFormats(edition));
+        inLibrary.append(edition);
     }
-    for (const QVariantMap &version : std::as_const(toLookUp))
-        variants.append(version);
+    variants += versionsToLookUp(inLibrary, kinds);
 }
 
 // Third line, as in the system library: reading status and series, either optional, e.g.
@@ -400,12 +412,10 @@ QVariantList editions(const QVariantMap &details)
         const QString label = editionLabel(edition);
         const QString library = edition.value("libraryName").toString();
         const bool collides = counts.value(label.toLower()) > 1 && label != library;
-        QStringList formats;
+        const QStringList formats = summaryFormats(edition);
         QStringList kinds;
-        for (const QString &format : edition.value("formats").toStringList()) {
-            formats.append(format.toLower());
+        for (const QString &format : formats)
             addNew(kinds, {mediaKind(format)});
-        }
         edition.insert("formats", formats);
         edition.insert("label", collides ? label + " · " + library : label);
         edition.insert("kinds", kinds);
@@ -450,7 +460,8 @@ QVariantMap row(const QVariantMap &book, const QString &dayField, int libraryId)
     return row;
 }
 
-QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, int libraryId)
+// An edition the device has no record of, from its summary
+static QVariantMap summaryRow(const QVariantMap &edition, const QVariantMap &details, int libraryId)
 {
     const QVariantMap work = entryFromDetails(details);
     const QVariantMap progress = edition.value("progress").toMap();
@@ -467,15 +478,36 @@ QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, i
     QVariantMap shown = row(entry, QString(), libraryId);
 
     // Its files come with its details, when it's downloaded
-    QList<QVariantMap> toLookUp;
-    QStringList formats;
-    addToLookUp(toLookUp, formats, {}, edition);
-    QVariantList variants;
-    for (const QVariantMap &version : std::as_const(toLookUp))
-        variants.append(version);
+    QVariantList variants = versionsToLookUp({edition}, {});
+    QStringList formats = summaryFormats(edition);
     ebooksFirst(variants, formats);
     shown.insert("variants", variants);
     shown.insert("formats", formats);
+    return shown;
+}
+
+QVariantMap editionRow(const QVariantMap &edition, const QVariantMap &details, const QVariantMap &record,
+                       int libraryId)
+{
+    QVariantMap shown;
+    if (!record.isEmpty() || edition.value("bookId").toInt() == details.value("id").toInt()) {
+        QVariantMap entry = record;
+        if (entry.isEmpty()) {
+            entry = entryFromDetails(details);
+
+            // Details have no progress, but its summary does
+            const QVariantMap progress = edition.value("progress").toMap();
+            if (!progress.isEmpty())
+                entry.insert("readingProgress", progress.value("percentage"));
+        }
+        // The edition alone
+        entry.remove("linked");
+        shown = row(entry, QString(), libraryId);
+    } else {
+        shown = summaryRow(edition, details, libraryId);
+    }
+
+    shown.insert("seriesText", edition.value("label"));
     return shown;
 }
 

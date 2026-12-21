@@ -75,9 +75,9 @@ public:
     // "collectionOrder" (order added). Existing rows stay until the new ones arrive.
     //
     // Field "editions" lists a book's editions (values is its id), as Book info shows them:
-    // from its latest details, with no request, in BookOrbit's order whatever the sort. Those
-    // in libraryId (online), in the formats, and with localOnly only those on the device.
-    // Each is the edition alone, with its label as its series text.
+    // from its latest details, with no request, in BookOrbit's order whatever the sort. It
+    // shows those in libraryId (every library offline) and in the formats, and with localOnly
+    // only those on the device. See bookrecords::editionRow() for each row.
     Q_INVOKABLE void show(const QString &field, const QStringList &values, const QString &sortField,
                           bool descending, const QStringList &formats = {}, bool localOnly = false,
                           int libraryId = -1);

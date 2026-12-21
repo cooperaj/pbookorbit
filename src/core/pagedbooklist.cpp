@@ -268,7 +268,7 @@ void PagedBookList::showListedBooks()
                 book.insert("lastOpenedAt", QDateTime::fromSecsSinceEpoch(latest, QTimeZone::UTC).toString(Qt::ISODate));
         }
         QVariantMap row = decorateBook(book);
-        addEditions(row, records);
+        mergeRecords(row, records);
         books.append({sortKey(book, field), row});
     }
     const bool descending = m_sortDescending && !byTitle;
