@@ -39,22 +39,26 @@ void Details::loadBook(int bookId)
 void Details::saveDownloaded(int bookId)
 {
     // Its details were fetched just before, to find its file, but couldn't be saved then
-    for (const auto &[id, details] : std::as_const(m_recentBooks)) {
-        if (id == bookId) {
-            m_database->saveBookDetails(bookId, details);
-            return;
-        }
-    }
-    loadBook(bookId);
+    if (const auto details = recentDetails(bookId))
+        m_database->saveBookDetails(bookId, *details);
+    else
+        loadBook(bookId);
 }
 
 QVariantMap Details::latestBookDetails(int bookId) const
+{
+    if (const auto details = recentDetails(bookId))
+        return *details;
+    return m_database->bookDetails(bookId);
+}
+
+std::optional<QVariantMap> Details::recentDetails(int bookId) const
 {
     for (const auto &[id, details] : std::as_const(m_recentBooks)) {
         if (id == bookId)
             return details;
     }
-    return m_database->bookDetails(bookId);
+    return std::nullopt;
 }
 
 void Details::loadAuthor(int authorId)

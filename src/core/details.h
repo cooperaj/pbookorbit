@@ -2,9 +2,10 @@
 
 #include <QJsonArray>
 #include <QList>
-#include <QPair>
 #include <QObject>
+#include <QPair>
 #include <QVariantMap>
+#include <optional>
 
 class Database;
 class Session;
@@ -41,12 +42,13 @@ signals:
     void savedBooksChanged();
 
 private:
-    // Books' details remembered from loadBook(), for saveDownloaded() and latestBookDetails(), at most
-    // this many
-    static constexpr int REMEMBERED_BOOKS = 10;
+    // A book's details as fetched this session, if they're remembered
+    std::optional<QVariantMap> recentDetails(int bookId) const;
 
     Session *m_session;
     Database *m_database;
-    // The last books' details fetched, by id, the oldest first
+    // The last books' details fetched by loadBook(), by id, the oldest first, at most
+    // REMEMBERED_BOOKS
+    static constexpr int REMEMBERED_BOOKS = 10;
     QList<QPair<int, QVariantMap>> m_recentBooks;
 };
