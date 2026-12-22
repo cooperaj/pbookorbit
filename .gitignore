@@ -1,5 +1,4 @@
 .cache/
 /build/
 *.pro.user
-/CLAUDE.md
 /tests/drive/out/
