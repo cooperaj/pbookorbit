@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/readerdevice.h"
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
@@ -11,6 +12,7 @@
 
 #include <functional>
 
+class ProgressSync;
 class Session;
 class Database;
 class QNetworkReply;
@@ -31,6 +33,22 @@ class QTimer;
 class Downloads : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantList syncBooks READ syncBooks NOTIFY syncBooksChanged)
+    Q_PROPERTY(QString syncReason READ syncReason NOTIFY syncChanged)
+    Q_PROPERTY(bool syncLogging READ syncLogging WRITE setSyncLogging NOTIFY syncChanged)
+    Q_PROPERTY(bool syncSessions READ syncSessions WRITE setSyncSessions NOTIFY sessionSyncChanged)
+    Q_PROPERTY(QString syncSessionStatus READ syncSessionStatus NOTIFY sessionSyncChanged)
+    Q_PROPERTY(int syncSessionCount READ syncSessionCount NOTIFY sessionSyncChanged)
+    Q_PROPERTY(int syncSessionSeconds READ syncSessionSeconds NOTIFY sessionSyncChanged)
+    Q_PROPERTY(bool syncEnabled READ syncEnabled WRITE setSyncEnabled NOTIFY syncChanged)
+    Q_PROPERTY(QString syncStatus READ syncStatus NOTIFY syncChanged)
+    Q_PROPERTY(QString syncTitle READ syncTitle NOTIFY syncChanged)
+    Q_PROPERTY(QString syncLocal READ syncLocal NOTIFY syncChanged)
+    Q_PROPERTY(QString syncRemote READ syncRemote NOTIFY syncChanged)
+    Q_PROPERTY(double syncLocalPercent READ syncLocalPercent NOTIFY syncChanged)
+    Q_PROPERTY(double syncRemotePercent READ syncRemotePercent NOTIFY syncChanged)
+    Q_PROPERTY(bool syncCanUpload READ syncCanUpload NOTIFY syncChanged)
+    Q_PROPERTY(bool syncCanOpenServer READ syncCanOpenServer NOTIFY syncChanged)
     // The book downloading now, or -1
     Q_PROPERTY(int bookId READ bookId NOTIFY changed)
     // Progress, 0-100, in whole percent so the screen redraws rarely
@@ -45,6 +63,37 @@ public:
     Downloads(Session *session, Database *database, std::function<qint64()> freeSpace = {},
               QObject *parent = nullptr);
 
+    QVariantList syncBooks() const;
+    QString syncReason() const;
+    Q_INVOKABLE QString epubStartupStatus() const;
+    Q_INVOKABLE QString setEpubStartup(bool enabled);
+    bool syncLogging() const;
+    void setSyncLogging(bool enabled);
+    Q_INVOKABLE void syncSelect(const QString &path);
+    bool syncSessions() const;
+    void setSyncSessions(bool enabled);
+    QString syncSessionStatus() const;
+    int syncSessionCount() const;
+    int syncSessionSeconds() const;
+    Q_INVOKABLE void syncRetrySessions();
+    bool syncEnabled() const;
+    QString syncStatus() const;
+    QString syncTitle() const;
+    QString syncLocal() const;
+    QString syncRemote() const;
+    double syncLocalPercent() const;
+    double syncRemotePercent() const;
+    bool syncCanUpload() const;
+    bool syncCanOpenServer() const;
+    void setSyncEnabled(bool enabled);
+    Q_INVOKABLE void syncNow();
+    Q_INVOKABLE void syncUseLocal();
+    Q_INVOKABLE void syncUseServer();
+#ifdef PBOOKORBIT_TESTS
+    void sampleReaderForTest();
+    void scanForTest(const QHash<QString, QString> &positions);
+    void setReaderDeviceForTest(std::function<readerdevice::Snapshot(const QString &)> device);
+#endif
     int bookId() const { return m_bookId; }
     int percent() const { return m_percent; }
     QString error() const { return m_error; }
@@ -89,6 +138,8 @@ public:
     // recorded).
     Q_INVOKABLE bool remove(int bookId, const QString &kind = QString());
 
+    // The source of a downloaded EPUB for this account, or -1 if unknown
+    int epubFileId(int bookId, const QString &path) const;
     // Every recorded book file, whether or not it still exists
     QSet<QString> recordedPaths() const;
     // A book file found on the device, and the book it matched
@@ -103,6 +154,9 @@ public:
     void entriesChanged();
 
 signals:
+    void syncBooksChanged();
+    void syncChanged();
+    void sessionSyncChanged();
     void changed();
     void downloaded(int bookId);
 
@@ -127,6 +181,7 @@ private:
     bool addThenPlay(const QStringList &tracks);
     void playWhenAdded();
 
+    ProgressSync *m_sync;
     Session *m_session;
     Database *m_database;
     std::function<qint64()> m_freeSpace;
@@ -134,6 +189,7 @@ private:
     int m_percent = 0;
     QString m_error;
     int m_revision = 0;
+    QString m_downloadAccount;
     // The current download
     QPointer<QNetworkReply> m_reply;
     QFile m_part;

@@ -181,3 +181,33 @@ On a 401 the client refreshes and retries the request once.
 - `GET /user-preferences/theme` returns `{settings: {theme, accent, ...}}`, or
   `{settings: null}` if the user has never synced their theme. The app reads the accent
   colour from it.
+
+## File reading progress
+
+[Account sync](READER_SYNC.md) defaults to off. It checks the authenticated
+download against the file ID and sampled fileHash from `GET /books/:id`,
+then reads `GET /books/files/:fileId/progress`. For supported EPUBs, an
+eligible local update goes through Session to `POST /books/files/:fileId/progress`
+with `cfi` and numeric `percentage` in the range 0–100. The client verifies
+both fields with another GET. On a fresh launch, a verified server-only
+change may open automatically. Applying a change to an open book on wake
+requires a choice. The native reader receives a numeric CFI after local
+resolution. A timestamp alone never authorises a write.
+
+The server may return a CFI with element IDs. The client verifies these
+against the EPUB before using the numeric path. A missing CFI in a
+non-empty progress record is ambiguous. The API has no atomic check
+against the previous position. See [the decision record](adr/014-native-epub-progress.md).
+
+## Reading sessions
+
+After separate account consent, `POST /books/files/:fileId/sessions`
+sends a stable `sessionId`, ISO timestamps `startedAt` and `endedAt`,
+integer `durationSeconds`, `sessionType` set to `read`, positive
+`progressDelta` in percentage points and `endProgress` on a 0–100 scale.
+BookOrbit accepts only `ios`, `watchos` and `android` as explicit client sources.
+PBookOrbit omits `source`, so BookOrbit defaults it to `web`. The device
+label sent at sign-in belongs to the login session.
+Retries use the original session ID. A 204 response can also indicate a
+duplicate. To check the reading log use `GET /books/:bookId/sessions`
+with the book ID. The position and session endpoints are independent.

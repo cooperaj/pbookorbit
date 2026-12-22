@@ -22,6 +22,8 @@ struct sqlite3_stmt;
 //                ALTER TABLE ... ADD COLUMN ... GENERATED.
 //   book_files   files of those books on the device, downloaded or found. A book can have
 //                two: an ebook and an audiobook.
+//   epub_sources  file IDs of downloaded EPUBs, scoped to a server and user
+//   reader_sessions pending reading sessions for each download, in insertion order
 //   book_details those books' full details (GET /books/:id), for offline
 //   authors      BookOrbit authors by id: the authors list's entry and their details
 //                (GET /authors/:id), each as JSON, for offline
@@ -63,6 +65,23 @@ public:
     int updateBooks(const QList<QVariantMap> &entries);
     // Records a downloaded file for a book. The book must already be saved.
     void addBookFile(int bookId, const QString &path);
+    void recordEpubSource(const QString &path, const QString &account, int fileId);
+    bool hasEpubSource(const QString &path) const;
+    QVariantList syncFiles(const QString &account) const;
+    int epubFileId(int bookId, const QString &path, const QString &account) const;
+    // Source rows scope checks to a download and account.
+    QVariantList pendingReaders(const QString &account, const QString &lab) const;
+    QVariantMap readerTarget(const QString &account, const QString &lab) const;
+    QVariantMap readerCheck(const QString &path, const QString &lab, const QString &profile) const;
+    bool saveReaderCheck(const QString &path, const QString &lab, const QString &profile,
+                         const QVariantMap &state);
+    // Session IDs are unique per account. A duplicate never replaces the original payload.
+    bool enqueueSession(const QString &account, const QString &path, const QString &profile,
+                        const QVariantMap &payload);
+    bool updatePendingSession(const QString &account, const QString &sessionId, const QVariantMap &payload);
+    QVariantList pendingSessions(const QString &account) const;
+    bool removeSession(const QString &account, const QString &sessionId);
+    void clearSessions(const QString &account);
     void removeBookFile(const QString &path);
     // The book's recorded files, whether or not they still exist
     QStringList bookFiles(int bookId) const;

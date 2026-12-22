@@ -34,3 +34,16 @@ pbookorbit=/P7.Sink=FileTxt /P7.Pool=2048 /P7.Trc.Verb=0 /P7.Format="%lv {%tf} %
 ```
 
 Delete the file to turn it off.
+
+## Native EPUB sync
+
+The [reading progress page](READER_SYNC.md) controls `pbookorbit-sync.log`.
+The separate `pbo-epub-start.log` records the most recent handler step.
+Use both files to distinguish opening, wake comparison, choice, task change
+and deferred upload. The sync log includes timestamps and book and file IDs.
+Remove personal data before sharing. Look for
+`wake-check=start` and either `wake-check=complete` or
+`wake-check=cancelled`. After choosing BookOrbit, `open=foreground`
+identifies the active book and `wake-baseline=accepted` records acceptance
+of the target. A later `jump-baseline=active` means the previous device
+value is still being reported. See [device findings](READER_FINDINGS.md).

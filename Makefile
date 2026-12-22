@@ -51,7 +51,8 @@ release:
 
 # Build and run the tests in tests/; see docs/TESTS.md
 test:
-	$(PB) test .
+	@case "$$SUITE" in *[!a-z0-9]*) echo "Invalid test suite" >&2; exit 2;; esac
+	PB_QMAKE_ARGS="$$PB_QMAKE_ARGS TEST_SUITE=$$SUITE" $(PB) test .
 
 # Screenshots of the app against a fake server, in tests/drive/out (see docs/TESTS.md).
 # DRIVE_ARGS names the screens to take; all of them by default.

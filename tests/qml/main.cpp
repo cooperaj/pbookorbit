@@ -18,6 +18,7 @@
 #include "core/database.h"
 #include "core/diagnostics.h"
 #include "core/downloads.h"
+#include "core/epubsetup.h"
 #include "core/updater.h"
 #include "core/formats.h"
 #include "core/translator.h"
@@ -59,6 +60,12 @@ public:
 
     // A setting as the app saved it in its database, e.g. "refreshToken"
     Q_INVOKABLE QString setting(const QString &key) const { return m_objects->database->text(key); }
+
+    Q_INVOKABLE int epubFileId(int bookId, const QString &fileName) const
+    {
+        const auto path = QString::fromUtf8(FLASHDIR "/Books/") + fileName;
+        return m_objects->downloads->epubFileId(bookId, path);
+    }
 
     // The files in a folder of the device's storage, e.g. "Books", hidden ones too, by name
     Q_INVOKABLE QStringList filesIn(const QString &folder) const
@@ -179,6 +186,21 @@ private:
             saveBook(objects->database.get(), value.toMap());
         for (const QVariant &file : options.value("files").toList())
             makeBookFile(file.toString());
+        if (options.value("epubSetup").toBool()) {
+            makeFolder("system/config");
+            makeFolder("applications/pbookorbit");
+            for (const char *name : {"applications/pbookorbit/pbookorbit",
+                                     "system/config/extensions.cfg"}) {
+                QFile file(QString::fromUtf8(FLASHDIR "/") + name);
+                if (!file.open(QIODevice::WriteOnly))
+                    qFatal("Could not create EPUB test fixture");
+                if (file.fileName().endsWith("extensions.cfg"))
+                    file.write("pdf:custom\nepub:@EPUB_file:1:other.app:ICON_EPUB");
+            }
+            EpubSetup setup(QString::fromUtf8(FLASHDIR));
+            if (setup.ensureHandler() != "installed")
+                qFatal("Could not install bundled EPUB starter");
+        }
         if (options.contains("opened"))
             makeSystemLibrary(options.value("opened").toMap());
         setOffline(options.value("offline").toBool());

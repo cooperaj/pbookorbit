@@ -11,6 +11,9 @@
 class Session;
 class Database;
 
+// Sampled fingerprint returned in BookOrbit file details.
+QString bookFileHash(const QString &path);
+
 // Finds books that were already on the device (e.g. downloaded through KOReader) and
 // records the ones in the BookOrbit library as downloaded.
 //

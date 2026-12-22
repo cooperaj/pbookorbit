@@ -93,6 +93,15 @@ int OpenBook(const char *path, const char *parameters, int)
     return 0;
 }
 
+int OpenBook2(const char *path, int argc, const char *const *argv, int)
+{
+    QStringList args;
+    for (int i = 0; i < argc; ++i)
+        args.append(QString::fromUtf8(argv[i]));
+    FakeInkview::instance()->bookOpened(QString::fromUtf8(path), args.join("|"), "OpenBook2");
+    return 0;
+}
+
 int OpenTask(const char *path, int argc, const char *const *argv, int)
 {
     QStringList args;

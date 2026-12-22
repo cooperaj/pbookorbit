@@ -69,7 +69,12 @@ void FakeServer::respondJson(const QString &method, const QString &path, int sta
 
 void FakeServer::respondFile(const QString &path, const QString &fixture, const QString &fileName)
 {
-    Response response{200, fixtureBytes(fixture), {}};
+    respondBytes(path, fixtureBytes(fixture), fileName);
+}
+
+void FakeServer::respondBytes(const QString &path, const QByteArray &bytes, const QString &fileName)
+{
+    Response response{200, bytes, {}};
     response.headers = "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename*=UTF-8''"
                        + QUrl::toPercentEncoding(fileName) + "\r\n";
     m_responses["GET " + path].append(response);

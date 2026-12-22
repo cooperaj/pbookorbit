@@ -39,10 +39,12 @@ Window {
     property bool showingAuthorSeries: false
     property bool showingBooksOf: false
     property bool showingInfo: false
+    property bool showingSync: false
 
     function closePages() {
         bookMenu.close()
         collectionMenu.close()
+        showingSync = false
         showingInfo = false
         showingBooksOf = false
         booksOfBack = []
@@ -96,7 +98,8 @@ Window {
     readonly property bool showingAuthors: footer.currentIndex === 3
     // The page in front: the topmost of the pages opened over the views, else the view.
     // Each has pageButtons; list pages also have their list and query.
-    readonly property Item frontPage: showingInfo ? bookInfoPage
+    readonly property Item frontPage: showingSync ? readerSyncPage
+                                      : showingInfo ? bookInfoPage
                                       : showingBooksOf ? booksOfPage
                                       : showingAuthorSeries ? authorSeriesPage
                                       : showingAuthor ? authorInfoPage
@@ -465,6 +468,7 @@ Window {
                                         || collectionMenu.visible || collectionNameDialog.visible
                                         || deleteCollectionDialog.visible || addToCollectionDialog.visible
                                         || collectionNotice.visible
+                                        || readerSyncPage.confirming
     // Opened while a list settles after scrolling: end A2 now, so the full-quality redraw
     // comes with the menu or dialog rather than a moment later, while it's being read
     onOverlayOpenChanged: {
@@ -815,6 +819,15 @@ Window {
                 findBooksDialog.search()
             }
         }
+        PopupMenuItem {
+            objectName: "readingProgress"
+            visible: bookOrbit.session.signedIn
+            text: qsTr("Reading progress")
+            onClicked: {
+                menu.visible = false
+                root.showingSync = true
+            }
+        }
         // Signed out too, in case an update is what signing in needs
         PopupMenuItem {
             objectName: "checkForUpdates"
@@ -913,6 +926,18 @@ Window {
         onDownloadChosen: (book, versions) => downloadDialog.show(book, versions)
         onDeleteChosen: (book, kind) => deleteDialog.ask(book, kind)
         onOpenWithChosen: (target, app) => root.openWith(target, app)
+    }
+
+    ReaderSyncPage {
+        id: readerSyncPage
+        objectName: "readerSyncPage"
+        anchors.fill: parent
+        visible: root.showingSync && bookOrbit.session.signedIn
+        backend: downloads
+        onBack: {
+            root.showingSync = false
+            downloads.syncSelect("")
+        }
     }
 
     // Over the pages, opened from any of their book lists
@@ -1249,6 +1274,8 @@ Window {
     Connections {
         target: bookOrbit.session
         function onSignedInChanged() {
+            if (!bookOrbit.session.signedIn)
+                root.showingSync = false
             if (bookOrbit.session.signedIn && bookFinder.shouldOffer()) {
                 bookFinder.markOffered()
                 findBooksDialog.offer()

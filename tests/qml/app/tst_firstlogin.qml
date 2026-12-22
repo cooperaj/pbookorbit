@@ -46,6 +46,8 @@ AppTestCase {
         tap("menuButton")
         tap("signOut")
         verify(find("loginPage").visible)
+        // The form is visible while the previous logout still disables it.
+        tryCompare(find("signInButton"), "busy", false)
 
         signInAsNewUser()
 

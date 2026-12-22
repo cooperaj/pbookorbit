@@ -61,8 +61,10 @@ public:
 
     QString serverUrl() const { return m_serverUrl; }
     QString suggestedServer() const;
+    QString downloadAccount() const;
     QString username() const { return m_username; }
     bool signedIn() const { return m_signedIn; }
+    bool refreshing() const { return m_refreshing; }
     bool busy() const { return m_pending > 0; }
     bool online() const { return m_online; }
     bool networkConnected() const;
@@ -93,6 +95,15 @@ public:
     Q_INVOKABLE void signOut();
     // Asks the system to connect Wi-Fi (its own dialog), then checks the server is there
     Q_INVOKABLE void goOnline();
+    // On the device, connects Wi-Fi silently if needed, then calls then(connected). That takes
+    // seconds, so it's done on another thread and the app carries on drawing. Calls made
+    // meanwhile wait for the same connection.
+    void whenNetwork(std::function<void(bool connected)> then);
+    // Refreshes the session to see whether the server can be reached
+    void checkServer();
+#ifdef EMULATOR
+    std::function<void(std::function<void(bool)>)> connectForTest;
+#endif
     // Uses another of the libraries from now on, and remembers it until signing out
     Q_INVOKABLE void chooseLibrary(int libraryId);
 
@@ -101,10 +112,14 @@ public:
     // Authenticated GET for a large file the caller streams. Refreshes the access token
     // first so it outlasts the download. The caller owns the reply.
     void startStream(const QString &path, std::function<void(QNetworkReply *)> onStarted,
-                     ErrorHandler onError);
+                     ErrorHandler onError, std::function<bool()> current = {});
     // Authenticated background request. Doesn't set busy.
     void request(const QByteArray &method, const QString &path, const QJsonDocument &body,
                  DataHandler onSuccess, ErrorHandler onError);
+    // Check current before each attempt, including after Wi-Fi or token refresh.
+    // A cancelled request reports status 0 and an empty message.
+    void guardedRequest(const QByteArray &method, const QString &path, const QJsonDocument &body,
+                        DataHandler onSuccess, ErrorHandler onError, std::function<bool()> current);
     // Authenticated request for a list, setting busy while it's in flight
     void callJson(const QByteArray &method, const QString &path, const QJsonDocument &body,
                   std::function<void(const QJsonDocument &)> onSuccess, FailedHandler onFailed);
@@ -139,12 +154,6 @@ signals:
 private:
     // Sets the library in use, saved for next time
     void useLibrary(int libraryId);
-    // On the device, connects Wi-Fi silently if needed, then calls then(connected). That takes
-    // seconds, so it's done on another thread and the app carries on drawing. Calls made
-    // meanwhile wait for the same connection.
-    void whenNetwork(std::function<void(bool connected)> then);
-    // Refreshes the session to see whether the server can be reached
-    void checkServer();
     // Fails a request without sending it
     void failOffline(const ErrorHandler &onError);
     void setOnline(bool online);
@@ -152,14 +161,14 @@ private:
     // requests don't set busy.
     void send(const QByteArray &method, const QString &path, const QJsonDocument &body,
               DataHandler onSuccess, ErrorHandler onError, bool withToken = false,
-              bool quiet = false);
+              bool quiet = false, std::function<bool()> current = {});
     // send() once Wi-Fi is connected
     void sendNow(const QByteArray &method, const QString &path, const QJsonDocument &body,
                  DataHandler onSuccess, ErrorHandler onError, bool withToken, bool quiet);
     // Sends with the access token, refreshing and retrying once on a 401
     void call(const QByteArray &method, const QString &path, const QJsonDocument &body,
               DataHandler onSuccess, ErrorHandler onError, bool quiet = false,
-              bool retried = false);
+              bool retried = false, std::function<bool()> current = {});
     // Exchanges the refresh token for a new access token, then runs any queued callbacks
     void refreshSession(std::function<void()> then);
     void applyCredentials(const QJsonObject &credentials);

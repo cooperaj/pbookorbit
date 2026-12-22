@@ -1,5 +1,12 @@
 # How the code fits together
 
+## Startup
+
+On the device, `main.cpp` routes EPUB requests before creating the Qt window.
+`core/readerservice.cpp` handles background sync and forwards requests to
+the process that owns the session. `ui/readerdialog.cpp` runs the separate
+InkView task for progress checks and position choices.
+
 ## Objects QML can see
 
 `main.cpp` builds the long-lived objects and gives them to QML as context properties.
@@ -85,3 +92,13 @@ so it lasts through a large download.
 | `bookOrbit.setLocalBooks()` | Every list takes the downloaded books; local-only lists relist | QML |
 | `Downloads::downloaded` | `Details::loadBook`, saving the book's details for offline | `main.cpp` |
 | `Details::savedBooksChanged` | `Downloads::entriesChanged`, so downloaded lists show the latest status | `main.cpp` |
+
+## Native reader sync
+
+[Downloads](../src/core/downloads.cpp) exposes [ProgressSync](../src/core/progresssync.cpp)
+to the [reading progress page](../src/qml/ReaderSyncPage.qml). A single owner
+uses Session for the visible application and background work. The
+[EPUB starter](../src/epub-handler.sh) exchanges a bounded launch request
+and response with that owner. The native reader remains responsible
+for rendering and saving positions. See [the sync guide](READER_SYNC.md)
+for decisions, limitations and the independent reading-time queue.

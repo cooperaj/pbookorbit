@@ -55,7 +55,7 @@ static bool containsWords(const QString &text, const QString &words)
 
 // KOReader's partial MD5 (util.partialMD5), which BookOrbit stores as each file's hash: 1
 // KB at offset 0, then at 1 KB, 4 KB, 16 KB and so on up to 1 GB
-static QString partialMd5(const QString &path)
+QString bookFileHash(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
@@ -344,7 +344,7 @@ void BookFinder::start()
 
     m_files = unrecordedFiles();
     for (LocalFile &file : m_files)
-        file.md5 = partialMd5(file.path);
+        file.md5 = bookFileHash(file.path);
     m_koreader = koreaderMatches();
     diagnostics::trace(QString("find books: %1 unrecorded files").arg(m_files.size()));
     if (m_files.isEmpty()) {

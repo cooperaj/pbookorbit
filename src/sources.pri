@@ -1,4 +1,4 @@
-# Everything but main.cpp, shared by the app and the tests' appcore library. Paths are
+# Code shared by the app and the tests' appcore library. Paths are
 # relative to this file, so it works from either .pro.
 SOURCES += \
     $$PWD/core/bookfinder.cpp \
@@ -12,6 +12,9 @@ SOURCES += \
     $$PWD/core/diagnostics.cpp \
     $$PWD/core/downloads.cpp \
     $$PWD/core/favourites.cpp \
+    $$PWD/core/epublink.cpp \
+    $$PWD/core/epublaunch.cpp \
+    $$PWD/core/epubsetup.cpp \
     $$PWD/core/groupdetails.cpp \
     $$PWD/core/grouplist.cpp \
     $$PWD/core/grouplists.cpp \
@@ -20,6 +23,11 @@ SOURCES += \
     $$PWD/core/network.cpp \
     $$PWD/core/openbook.cpp \
     $$PWD/core/pagedbooklist.cpp \
+    $$PWD/core/readerbook.cpp \
+    $$PWD/core/readersessions.cpp \
+    $$PWD/core/progresssync.cpp \
+    $$PWD/core/readerdevice.cpp \
+    $$PWD/core/readertime.cpp \
     $$PWD/core/recentsearches.cpp \
     $$PWD/core/savefile.cpp \
     $$PWD/core/session.cpp \
@@ -48,6 +56,9 @@ HEADERS += \
     $$PWD/core/diagnostics.h \
     $$PWD/core/downloads.h \
     $$PWD/core/favourites.h \
+    $$PWD/core/epublink.h \
+    $$PWD/core/epubmailbox.h \
+    $$PWD/core/epubsetup.h \
     $$PWD/core/groupdetails.h \
     $$PWD/core/grouplist.h \
     $$PWD/core/grouplists.h \
@@ -56,6 +67,13 @@ HEADERS += \
     $$PWD/core/network.h \
     $$PWD/core/openbook.h \
     $$PWD/core/pagedbooklist.h \
+    $$PWD/core/readerbook.h \
+    $$PWD/core/progresssync.h \
+    $$PWD/core/wakereader.h \
+    $$PWD/core/readerinstance.h \
+    $$PWD/core/readerdevice.h \
+    $$PWD/core/readerpayload.h \
+    $$PWD/core/readertime.h \
     $$PWD/core/recentsearches.h \
     $$PWD/core/savefile.h \
     $$PWD/core/session.h \
