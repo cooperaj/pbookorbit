@@ -30,6 +30,9 @@ on the device, read NOTES.md. The answer is possibly there.
 - When you complete a step, give a summary and a possible commit message. Then stop and
   let the person examine the work.
 - An instruction to commit applies only to the change that it is about.
+- The person must write the description of a pull request. Do not write it for them. The
+  person must understand the work of their agent and be able to explain it. Pull requests
+  that do not have a description from a person may not be accepted.
 - Stop and speak to the person before you make a workaround in these conditions:
   - The BookOrbit API does not directly support the function.
   - The change starts to spread to many files that you did not expect.
