@@ -178,6 +178,8 @@ private:
     // Wi-Fi connected at the last look, and when that was (see eventFilter)
     bool m_networkConnected = false;
     QElapsedTimer m_networkLook;
+    // When the server was last asked whether it's back (see eventFilter)
+    QElapsedTimer m_serverLook;
     // Waiting for whenNetwork()'s connection; not empty while it connects
     QList<std::function<void(bool)>> m_afterConnect;
     int m_pending = 0;

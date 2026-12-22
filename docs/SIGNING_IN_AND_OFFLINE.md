@@ -29,8 +29,11 @@ covers wait.
 
 The system's `EVT_NET_CONNECTED` doesn't reach the app (see NOTES.md), and polling would
 cost battery. So the app checks whether Wi-Fi has connected (`QueryNetwork()`) when the
-user taps or presses a key, at most every 3 seconds, and checks the server again once it
-has. The user can also ask, with Reconnect or Connect (`goOnline()`).
+user taps or presses a key, at most every 3 seconds. It checks the server again once Wi-Fi
+has connected. While Wi-Fi stays connected, a tap checks the server again every 30
+seconds, unless a check is still waiting for a reply. This matters because the first check
+just after Wi-Fi connects can get no reply. The user can also ask, with Reconnect or
+Connect (`goOnline()`).
 
 A session refresh that fails offline keeps the session.
 

@@ -40,14 +40,19 @@ bool Session::eventFilter(QObject *watched, QEvent *event)
     // Wi-Fi connecting may mean the server is back. The system's EVT_NET_CONNECTED doesn't
     // reach the app (seen on the Era Color, 6.10), and polling costs battery, so look when
     // the user does something, at most every 3 seconds. QueryNetwork() doesn't touch the
-    // network. Only a new connection is news: Wi-Fi also disconnects when idle.
+    // network. A new connection asks the server at once. While Wi-Fi stays connected, the
+    // server is asked again every 30 seconds, as a check just after connecting can get no
+    // reply.
     const QEvent::Type type = event->type();
     if (!m_online && (type == QEvent::TouchBegin || type == QEvent::MouseButtonPress || type == QEvent::KeyPress)
             && (!m_networkLook.isValid() || m_networkLook.elapsed() >= 3000)) {
         m_networkLook.start();
         const bool connected = QueryNetwork() & NET_CONNECTED;
-        if (connected && !m_networkConnected) {
-            diagnostics::trace("Wi-Fi connected, " + diagnostics::networkState());
+        const bool newConnection = connected && !m_networkConnected;
+        const bool checkDue = !m_serverLook.isValid() || m_serverLook.elapsed() >= 30000;
+        if (connected && (newConnection || checkDue) && !m_refreshing) {
+            diagnostics::trace(QString(newConnection ? "Wi-Fi connected, " : "Wi-Fi still connected, ")
+                               + diagnostics::networkState());
             checkServer();
         }
         m_networkConnected = connected;
@@ -153,6 +158,8 @@ void Session::goOnline()
 
 void Session::checkServer()
 {
+    m_serverLook.start();
+
     // Signed out, there's no session to refresh: sign-in will find out
     if (m_refreshToken.isEmpty())
         setOnline(true);
