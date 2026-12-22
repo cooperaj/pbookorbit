@@ -140,6 +140,17 @@ AppTestCase {
         compare(sectionsTo(3), "2026/11/14 0, 2026/11/02 1, Never 2")
     }
 
+    // Read over a longer time than 64 days, by month, as the server's buckets would be
+    function test_recentlyReadDownloadedSectionsByMonth() {
+        sortDownloadedByRecentlyRead({firmware: "U700k3.6.10.2359",
+                                      opened: {"Maple.epub": "2026-08-20T12:00:00Z",
+                                               "Birch.epub": "2026-11-02T12:00:00Z",
+                                               "Tide.epub": "2026-11-14T12:00:00Z"}})
+
+        tryVerify(() => titles() === "Tide, Birch, Maple, Acorn", 5000, "newest first: " + titles())
+        compare(sectionsTo(3), "2026/11 0, 2026/08 2, Never 3")
+    }
+
     // Audiobooks go by when the system's player last played them, among the ebooks
     function test_recentlyReadDownloadedAudiobooksByLastPlayed() {
         const books = [{id: 1, title: "Tide", authors: ["A. Writer"], formats: ["epub"], file: "Tide.epub"},

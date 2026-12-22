@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDate>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -72,16 +73,23 @@ QVariantList formatFiles(const QVariantMap &book);
 // variants, formats and editionIds. Their versions replace those still to be looked up.
 void mergeRecords(QVariantMap &row, const QList<QVariantMap> &records);
 
+// How a list sorted by date is sectioned
+enum class DateUnit { Day, Month, Year };
+// The finest unit whose span of dates fits in that many sections, one of them kept for
+// books without a date, as BookOrbit's jump buckets choose it
+DateUnit dateUnit(const QList<QDate> &dates, bool undated, int sections);
+
 // A list row for a record: statusText, seriesText, variants, formats and editionIds, and no
 // section start. Its variants, formats and editionIds are its own and those of the editions
 // BookOrbit links it to (linked.books) in libraryId, or in any library for -1, in
 // BookOrbit's order. A kind only linked editions have gets a version still to be looked up,
 // {kind, format, bookId, editionIds}, without fileId, sizeBytes or book: editionIds are
-// those editions, bookId the first. With dayField
-// ("addedAt" or "lastOpenedAt") the row's section is the day of that date ("yyyy-MM-dd",
-// labelled "yyyy/MM/dd"), or "never". editionsLibraryId is libraryId, where the row's
-// Editions list starts.
-QVariantMap row(const QVariantMap &book, const QString &dayField = {}, int libraryId = -1);
+// those editions, bookId the first. With dateField
+// ("addedAt" or "lastOpenedAt") the row's section is the unit of that date it falls in
+// ("yyyy-MM-dd", "yyyy-MM" or "yyyy", labelled "yyyy/MM/dd", "yyyy/MM" or "yyyy"), or
+// "never". editionsLibraryId is libraryId, where the row's Editions list starts.
+QVariantMap row(const QVariantMap &book, const QString &dateField = {}, int libraryId = -1,
+                DateUnit unit = DateUnit::Day);
 // A row of the Editions list for one of a work's editions (from editions(), details being
 // the work's details): the edition alone, without its links, its label as its seriesText.
 // From record, its record on the device, if it has one. Else the book the details are of

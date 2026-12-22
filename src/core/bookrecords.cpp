@@ -424,19 +424,33 @@ QVariantList editions(const QVariantMap &details)
     return result;
 }
 
-QVariantMap row(const QVariantMap &book, const QString &dayField, int libraryId)
+DateUnit dateUnit(const QList<QDate> &dates, bool undated, int sections)
+{
+    if (dates.isEmpty())
+        return DateUnit::Day;
+
+    const auto [first, last] = std::minmax_element(dates.cbegin(), dates.cend());
+    const int capacity = std::max(sections - (undated ? 1 : 0), 2);
+    const qint64 days = first->daysTo(*last) + 1;
+    const int months = (last->year() - first->year()) * 12 + last->month() - first->month() + 1;
+
+    // BookOrbit also groups years in steps, but only past a span no read dates reach
+    return days <= capacity ? DateUnit::Day : months <= capacity ? DateUnit::Month : DateUnit::Year;
+}
+
+QVariantMap row(const QVariantMap &book, const QString &dateField, int libraryId, DateUnit unit)
 {
     QVariantMap row = book;
 
-    // Labelled like the system library: "2026/10/23" or "Never"
+    // Labelled like the system library: "2026/10/23", "2026/10", "2026" or "Never"
     QString section;
     row.insert("sectionLabel", QString());
-    if (!dayField.isEmpty()) {
-        const QDateTime when = QDateTime::fromString(book.value(dayField).toString(), Qt::ISODateWithMs);
+    if (!dateField.isEmpty()) {
+        const QDateTime when = QDateTime::fromString(book.value(dateField).toString(), Qt::ISODateWithMs);
         if (when.isValid()) {
-            const QDate date = when.toLocalTime().date();
-            section = date.toString("yyyy-MM-dd");
-            row.insert("sectionLabel", date.toString("yyyy/MM/dd"));
+            const QString format = unit == DateUnit::Day ? "yyyy-MM-dd" : unit == DateUnit::Month ? "yyyy-MM" : "yyyy";
+            section = when.toLocalTime().date().toString(format);
+            row.insert("sectionLabel", QString(section).replace('-', '/'));
         } else {
             section = "never";
             row.insert("sectionLabel", neverLabel());

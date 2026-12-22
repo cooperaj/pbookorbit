@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/booklistmodel.h"
+#include "core/bookrecords.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -57,9 +58,9 @@ signals:
 
 protected:
     // How a list is sectioned: not at all, at the rows in sectionStarts (A-Z, or the
-    // server's date buckets for last read), by day (date added), or by series number (rows
-    // then omit the series name)
-    enum class Sections { None, Starts, Days, SeriesNumbers };
+    // server's date buckets for last read), by date (date added by day, last read on the
+    // device by the unit its dates fit), or by series number (rows then omit the series name)
+    enum class Sections { None, Starts, Dates, SeriesNumbers };
     // Books per page
     static constexpr int PAGE_SIZE = 40;
     // Rows kept in the list cache, a couple of screens' worth
@@ -151,7 +152,7 @@ private:
     int shownRecord(const QList<QVariantMap> &records, const QHash<QString, qint64> &opened) const;
     // Puts rows that are all loaded into the model, keeping the sections set up
     void fillRows(const QVariantList &rows);
-    // A row for a record, sectioned by day if the list is
+    // A row for a record, sectioned by date if the list is
     QVariantMap decorateBook(const QVariantMap &book) const;
     // Marks which rows from first to last start a section
     void updateSectionStarts(int first, int last);
@@ -174,6 +175,8 @@ private:
     int m_wantedFirst = 0;
     int m_wantedLast = -1;
     Sections m_sections = Sections::None;
+    // For Dates sorted by last read on the device, the unit of its sections
+    bookrecords::DateUnit m_dateUnit = bookrecords::DateUnit::Day;
     // For Starts, each section's first row and its label
     QHash<int, QString> m_sectionStarts;
     // The query's sections as they load. The rail shows them with the rows they go with, so

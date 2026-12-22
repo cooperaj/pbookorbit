@@ -15,6 +15,8 @@ using namespace bookrecords;
 
 // Page size when only reading series numbers (the server's maximum)
 static const int SERIES_NUMBERS_PAGE_SIZE = 200;
+// Sections the server is asked for, which offline sections by date copy
+static const int JUMP_BUCKETS = 64;
 
 PagedBookList::PagedBookList(Session *session, Database *database, Details *details, QObject *parent)
     : QObject(parent)
@@ -122,7 +124,7 @@ void PagedBookList::refresh()
             // No sections for collection order: the server doesn't say when each book was
             // added. None for A-Z or last read across libraries either, as only a library
             // has jump buckets, and its title order can't be matched locally.
-            m_sections = isDateSort(m_sortField) ? Sections::Days : Sections::None;
+            m_sections = isDateSort(m_sortField) ? Sections::Dates : Sections::None;
             clearJumpSections();
             jumpSectionsLoaded();
             loadPage(0);
@@ -252,11 +254,12 @@ void PagedBookList::showListedBooks()
     m_sections = !sectioned() ? Sections::None
                : isLetterSort(m_sortField) ? Sections::Starts
                : m_sortField == "seriesIndex" ? Sections::SeriesNumbers
-               : isDateSort(m_sortField) || openTimes ? Sections::Days : Sections::None;
+               : isDateSort(m_sortField) || openTimes ? Sections::Dates : Sections::None;
     const bool byTitle = lastRead;
     const QString field = byTitle ? QString("title") : m_sortField;
 
-    QList<QPair<QString, QVariantMap>> books;   // sort key, row
+    struct Listed { QString sortKey; QVariantMap book; QList<QVariantMap> records; };
+    QList<Listed> listed;
     for (const QString &key : std::as_const(keys)) {
         QList<QVariantMap> records = byKey.value(key);
         // Shown if any downloaded file is in a chosen format
@@ -274,9 +277,26 @@ void PagedBookList::showListedBooks()
             if (latest > 0)
                 book.insert("lastOpenedAt", QDateTime::fromSecsSinceEpoch(latest, QTimeZone::UTC).toString(Qt::ISODate));
         }
-        QVariantMap row = decorateBook(book);
-        mergeRecords(row, records);
-        books.append({sortKey(book, field), row});
+        listed.append({sortKey(book, field), book, records});
+    }
+
+    // Sectioned by day, month or year, as the server's buckets would section them online
+    m_dateUnit = DateUnit::Day;
+    if (openTimes) {
+        QList<QDate> dates;
+        for (const Listed &entry : std::as_const(listed)) {
+            if (entry.book.contains("lastOpenedAt"))
+                dates.append(QDateTime::fromString(entry.book.value("lastOpenedAt").toString(), Qt::ISODate)
+                                 .toLocalTime().date());
+        }
+        m_dateUnit = dateUnit(dates, dates.size() < listed.size(), JUMP_BUCKETS);
+    }
+
+    QList<QPair<QString, QVariantMap>> books;   // sort key, row
+    for (const Listed &entry : std::as_const(listed)) {
+        QVariantMap row = decorateBook(entry.book);
+        mergeRecords(row, entry.records);
+        books.append({entry.sortKey, row});
     }
     const bool descending = m_sortDescending && !byTitle;
     std::stable_sort(books.begin(), books.end(), [descending](const auto &a, const auto &b) {
@@ -374,7 +394,7 @@ void PagedBookList::loadJumpSections(std::function<void()> then)
     // the rows.
     QJsonObject query = m_query;
     query.insert("pagination", QJsonObject{{"page", 0}, {"size", PAGE_SIZE}});
-    query.insert("maxBuckets", 64);
+    query.insert("maxBuckets", JUMP_BUCKETS);
     const int generation = m_queryGeneration;
     m_session->callJson("POST", m_jumpPath, QJsonDocument(query),
         [this, generation, then](const QJsonDocument &doc) {
@@ -519,13 +539,13 @@ void PagedBookList::loadPage(int page)
 
 QVariantMap PagedBookList::decorateBook(const QVariantMap &book) const
 {
-    // Date added, and last read on the device (lastOpenedAt, see showListedBooks), are
-    // sectioned by day. A-Z and last read from the server use the jump sections instead (see
-    // updateSectionStarts).
-    QString dayField;
-    if (m_sections == Sections::Days)
-        dayField = m_sortField == "lastReadAt" ? "lastOpenedAt" : "addedAt";
-    return row(book, dayField, m_rowLibrary);
+    // Date added is sectioned by day, and last read on the device (lastOpenedAt) by the unit
+    // showListedBooks chose. A-Z and last read from the server use the jump sections instead
+    // (see updateSectionStarts).
+    QString dateField;
+    if (m_sections == Sections::Dates)
+        dateField = m_sortField == "lastReadAt" ? "lastOpenedAt" : "addedAt";
+    return row(book, dateField, m_rowLibrary, dateField == "lastOpenedAt" ? m_dateUnit : DateUnit::Day);
 }
 
 void PagedBookList::updateSectionStarts(int first, int last)
@@ -547,7 +567,7 @@ void PagedBookList::updateSectionStarts(int first, int last)
             m_model.setField(row, "sectionStart", !label.isEmpty());
             m_model.setField(row, "sectionLabel", label);
         } else {
-            // A new day, if the previous row is loaded and on a different day.
+            // A new section, if the previous row is loaded and in a different one.
             // Otherwise its page fills this in later.
             const QString section = m_model.book(row).value("section").toString();
             m_model.setField(row, "sectionStart", previous < 0

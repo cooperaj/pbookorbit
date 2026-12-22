@@ -367,6 +367,23 @@ private slots:
         QCOMPARE(unsectioned.value("section").toString(), QString());
     }
 
+    // Read dates go by day while their span fits the sections, then by month, then by year,
+    // one section kept for books never read, as the server's buckets do
+    void sectionedByTheUnitThatFits()
+    {
+        const QDate first(2026, 10, 1);
+
+        QCOMPARE(dateUnit({first, first.addDays(63)}, false, 64), DateUnit::Day);
+        QCOMPARE(dateUnit({first, first.addDays(63)}, true, 64), DateUnit::Month);
+        QCOMPARE(dateUnit({first, first.addMonths(63)}, false, 64), DateUnit::Month);
+        QCOMPARE(dateUnit({first, first.addMonths(64)}, false, 64), DateUnit::Year);
+
+        QVariantMap book = record(1, "T", "A", {});
+        book.insert("lastOpenedAt", "2026-10-23T12:00:00.000Z");
+        QCOMPARE(row(book, "lastOpenedAt", -1, DateUnit::Month).value("sectionLabel").toString(), QString("2026/10"));
+        QCOMPARE(row(book, "lastOpenedAt", -1, DateUnit::Year).value("section").toString(), QString("2026"));
+    }
+
     // A book in several series lists them all; older records only name one
     void seriesOfABook()
     {

@@ -103,8 +103,12 @@ handled like this:
 
 BookOrbit's list entries have no last read date. For downloaded books, the Recently read
 sort uses when the system's reader last opened each book's files, or its audiobook player
-last played them. Books are newest first, sectioned by day, then the books never opened
-by title.
+last played them. Books are newest first, then the books never opened by title. The
+sections are by day, month or year, chosen as the server's jump buckets choose them
+online: the finest unit whose span fits in 64 sections, one of them kept for "Never".
+
+These dates are not the server's. The stock reader does not send reading to BookOrbit,
+so the server's Recently read order can differ from the offline order.
 
 The dates come from the firmware's library database,
 `/mnt/ext1/system/explorer-3/explorer-3.db`, and the player's,
