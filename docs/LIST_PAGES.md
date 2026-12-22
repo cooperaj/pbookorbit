@@ -63,7 +63,22 @@ signing in on one where the app didn't make it, only the name counts.
 Its book ids load once the app is connected, and again when the Collections list looks up
 its books. The heart on a row, the book menu's Add to or Remove from Favorites and the heart
 on Book info all check them with `hasAny()`. They're saved with the other collections' for
-offline, when they can't be changed. A row is a favourite if any of its editions is.
+offline. A row is a favourite if any of its editions is.
+
+A change shows at once and waits in the `favouriteChanges` setting until the server has it,
+which offline is once the app is next open and connected. The app loads the server's
+favourites first, drops the changes it already has, then sends the rest:
+
+- Books are added one to a request, as BookOrbit refuses them all if one has gone. A
+  Favorites collection is looked for again, then made, if there's none.
+- Books are removed last, together. The app's own collection is deleted if that empties it.
+- Without a reply, the change waits for the next connection. A book that's gone is dropped.
+  After any other error, a change made offline is tried again at the next load, and one made
+  online is undone and the user told.
+- If the favourites don't load, nothing is sent.
+
+Offline, the Collections list and the Favorites list include the waiting changes. A first
+favourite made offline has only its heart until its collection is made.
 
 Series and authors take the content type and Downloaded only (`GroupList::setQuery()`),
 keeping the groups with matching books and counting only those. Filtering by format needs

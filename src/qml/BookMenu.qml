@@ -4,7 +4,7 @@ import "books.js" as Books
 // A book's menu (see RowMenu), modelled on the system library's.
 //
 // Items: Book info, Add to collection (online), Remove from collection (online, in one of
-// the user's own), Add to or Remove from Favorites (online), All books of author, All books
+// the user's own), Add to or Remove from Favorites, All books of author, All books
 // of series (if in one), Delete (if on the device) and Open with, which expands in place to
 // list the system's apps for the format. The system menu also has Mark as read and Select.
 RowMenu {
@@ -77,7 +77,6 @@ RowMenu {
     }
     PopupMenuItem {
         objectName: "favourite"
-        visible: bookOrbit.session.online
         icon: bookMenu.favourite ? "remove_from_favorites" : "sort_by_favorite"
         text: bookMenu.favourite ? qsTr("Remove from Favorites", "@RemoveFromFavorites")
                                  : qsTr("Add to Favorites", "@AddToFavorite")

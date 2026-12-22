@@ -151,7 +151,8 @@ On a 401 the client refreshes and retries the request once.
 - `POST /collections/:id/books` and `DELETE /collections/:id/books`, both with `{bookIds}`,
   add and remove books. Linked editions are separate books here: the app adds the edition a
   row shows, and removes every edition the row stands for. Both return the collection with
-  its new `bookCount`.
+  its new `bookCount`. If any of the books is gone, or not the user's to see, neither changes
+  anything and the reply is an error (404 for one that's gone).
 - There are no favourites in the API, and books in a list don't say which collections
   they're in. The app keeps favourites in a collection (see LIST_PAGES.md, Favourites).
 

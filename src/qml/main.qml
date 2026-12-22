@@ -972,7 +972,10 @@ Window {
         Connections {
             target: bookOrbit.collections
             enabled: collectionNameDialog.waiting
-            function onChangeDone() { collectionNameDialog.close() }
+            function onChangeDone(change) {
+                if (change === "create" || change === "rename")
+                    collectionNameDialog.close()
+            }
             function onChangeFailed(change, status, message) {
                 collectionNameDialog.fail(status === 409
                     ? qsTr("Collection with this name already exists", "@ShelfAlreadyExists") : message)
@@ -1015,7 +1018,9 @@ Window {
         Connections {
             target: bookOrbit.collections
             enabled: deleteCollectionDialog.waiting
-            function onChangeDone() {
+            function onChangeDone(change, collection) {
+                if (change !== "remove" || collection.id !== deleteCollectionDialog.collection.id)
+                    return
                 deleteCollectionDialog.waiting = false
                 deleteCollectionDialog.visible = false
             }
@@ -1107,7 +1112,13 @@ Window {
 
     Connections {
         target: bookOrbit.favourites
-        function onAddFailed(message) { collectionNotice.sayFailed(message) }
+        function onChangeFailed(message) { collectionNotice.sayFailed(message) }
+        // Offline, their list changes before the server has them
+        function onChanged() {
+            if (!bookOrbit.session.online && root.showingBooksOf && root.booksOfField === "collection"
+                    && root.booksOfValues[0] === String(bookOrbit.favourites.collectionId))
+                root.applyBooksOf(root.booksOfQuery)
+        }
     }
 
     // The session can end while they wait for the server, which then never answers

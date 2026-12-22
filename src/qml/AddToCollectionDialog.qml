@@ -98,7 +98,7 @@ FormDialog {
                 dialog.clearText()
                 dialog.collections = [collection].concat(dialog.collections)
                 dialog.send(collection)
-            } else if (change === "addBook") {
+            } else if (change === "addBook" && collection.id === dialog.chosen.id) {
                 dialog.close()
                 dialog.added(dialog.book, dialog.chosen)
             }

@@ -38,6 +38,7 @@ book's files leaves its cache entry in place.
 | `recentSearches` | JSON array |
 | `findBooksOffered` | 0/1 |
 | `favouritesMade` | JSON array of the server, username and id of the favourites collection the app made |
+| `favouriteChanges` | JSON array of the server, username and favourites waiting to be sent, `+` or `-` and the book's id. Absent with none |
 | `diagnosticsLogging` | 0/1 |
 
 Signing out forgets everything from `serverUrl` to `downloadedOnly`.

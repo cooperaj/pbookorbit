@@ -51,6 +51,8 @@ AppTestCase {
         holdBook("Dune")
         tapText("Add to Favorites")
         expectHeart("Dune", true)
+        // It shows before the server has it
+        tryVerify(() => changes("POST", "/9/books").length === 1, 5000, "it's sent")
     }
 
     function test_theFirstFavouriteMakesTheCollectionAndTheLastDeletesIt() {
@@ -112,7 +114,7 @@ AppTestCase {
         tapText("Add to Favorites")
 
         expectHeart("Dune", true)
-        compare(changes("POST", "/9/books").length, 1)
+        tryVerify(() => changes("POST", "/9/books").length === 1)
         compare(changes("POST", "/5/books").length, 0)
     }
 
@@ -148,7 +150,8 @@ AppTestCase {
         tapText("Add to Favorites")
 
         expectHeart("Dune", true)
-        compare(changes("POST", "/11/books").length, 1)
+        tryVerify(() => changes("POST", "/11/books").length === 1)
+        verify(hasHeart("Dune"))
     }
 
     function test_aFailedFavouriteSaysWhy() {
@@ -169,7 +172,191 @@ AppTestCase {
         compare(changes("POST", "").length, 1)
     }
 
-    // Offline the hearts are as last known, and can't be changed
+    // Starts with no network and these books downloaded, for a server that's there later.
+    // Their ids aren't the server's library's, which would rename them.
+    function openOffline() {
+        openLibrary(undefined, undefined, {offline: true, books: [
+            {id: 101, title: "Dune", authors: ["Frank Herbert"], formats: ["epub"], file: "Dune.epub"},
+            {id: 102, title: "Emma", authors: ["Jane Austen"], formats: ["epub"], file: "Emma.epub"},
+            {id: 103, title: "Ulysses", authors: ["James Joyce"], formats: ["epub"], file: "Ulysses.epub"},
+        ]})
+    }
+
+    function favourite(title) {
+        holdBook(title)
+        tapText("Add to Favorites")
+        expectHeart(title, true)
+    }
+
+    function unfavourite(title) {
+        holdBook(title)
+        tapText("Remove from Favorites")
+        expectHeart(title, false)
+    }
+
+    function reconnect() {
+        testApp.offline = false
+        bookOrbit.session.goOnline()
+        tryVerify(() => bookOrbit.session.online, 5000, "back online")
+    }
+
+    function addedBooks(id) {
+        return changes("POST", "/" + id + "/books").map(request => request.body.bookIds[0])
+    }
+
+    // They wait on the device, even with the app closed, and the collection is made for them
+    function test_favouritesMadeOfflineAreSentOnceBackOnline() {
+        serveNoFavorites()
+        openOffline()
+        favourite("Emma")
+        favourite("Ulysses")
+        reopen({offline: true})
+        expectHeart("Emma", true)
+        expectHeart("Ulysses", true)
+        compare(changes("POST", "").length, 0)
+
+        reconnect()
+
+        tryVerify(() => addedBooks(9).length === 2, 5000, "both are sent")
+        compare(addedBooks(9), [102, 103])
+        compare(changes("POST", "").length, 1, "one collection is made")
+        wait(300)
+        compare(addedBooks(9).length, 2, "each is sent once")
+        verify(bookOrbit.favourites.hasAny([102]) && bookOrbit.favourites.hasAny([103]))
+    }
+
+    function test_aFavouriteUndoneOfflineSendsNothing() {
+        serveNoFavorites()
+        openOffline()
+        favourite("Emma")
+        unfavourite("Emma")
+
+        reconnect()
+
+        tryVerify(() => changes("GET", "").length === 1, 5000, "the favourites load")
+        wait(300)
+        compare(changes("POST", "").length, 0, "no collection is made")
+    }
+
+    // Made on another device meanwhile, with a book the app doesn't know of
+    function test_offlineChangesJoinWhatTheServerHas() {
+        serveFavorites([{id: 101, title: "Dune"}, {id: 102, title: "Emma"}])
+        fakeServer.respondJson("POST", collections + "/9/books", 201, withCount(favorites, 3))
+        fakeServer.respondJson("DELETE", collections + "/9/books", 200, withCount(favorites, 2))
+        openOffline()
+        favourite("Emma")
+        favourite("Ulysses")
+
+        reconnect()
+
+        tryVerify(() => addedBooks(9).length === 1, 5000, "the new one is sent")
+        compare(addedBooks(9), [103], "Emma was there already")
+        compare(changes("POST", "").length, 0, "no second collection is made")
+        verify(bookOrbit.favourites.hasAny([101]), "the other device's shows")
+    }
+
+    // Offline, the Favorites list follows, and the removal is sent later
+    function test_aFavouriteRemovedOfflineLeavesItsListAndIsSentLater() {
+        openOffline()
+        serveFavorites([{id: 102, title: "Emma"}, {id: 103, title: "Ulysses"}])
+        reconnect()
+        tryVerify(() => bookOrbit.favourites.hasAny([103]), 5000, "the favourites load")
+        reopen({offline: true})
+        tap("CollectionsTab")
+        tryVerify(() => groupRows("collectionsPage") === "Favorites (2)", 5000, groupRows("collectionsPage"))
+        mouseClick(groupRow("collectionsPage", "Favorites"))
+        tryVerify(() => find("booksOfList").count === 2, 5000)
+
+        holdBook("Ulysses", "booksOfList")
+        tapText("Remove from Favorites")
+
+        tryVerify(() => find("booksOfList").count === 1, 5000, "it leaves the list")
+        tap("backButton", find("booksOfPage"))
+        tryVerify(() => groupRows("collectionsPage") === "Favorites (1)", 5000, groupRows("collectionsPage"))
+        fakeServer.respondJson("DELETE", collections + "/9/books", 200, withCount(favorites, 1))
+        reconnect()
+        tryVerify(() => changes("DELETE", "/9/books").length === 1, 5000, "the removal is sent")
+        compare(changes("DELETE", "/9/books")[0].body, {bookIds: [103]})
+        // The collections load again after it
+        wait(300)
+        verify(!bookOrbit.favourites.hasAny([103]))
+    }
+
+    // BookOrbit refuses a book that's gone. The others still go.
+    function test_aBookGoneFromTheServerDoesntStopTheOthers() {
+        serveFavorites([{id: 4242, title: "Elsewhere"}])
+        openOffline()
+        fakeServer.respondJson("POST", collections + "/9/books", 201, withCount(favorites, 2))
+        fakeServer.respondJson("POST", collections + "/9/books", 404, {message: "One or more books were not found"},
+                               {bookIds: [102]})
+        favourite("Emma")
+        favourite("Ulysses")
+
+        reconnect()
+
+        tryVerify(() => addedBooks(9).includes(103), 5000, "the other is sent")
+        verify(bookOrbit.favourites.hasAny([103]))
+        verify(!bookOrbit.favourites.hasAny([102]), "the lost one is dropped")
+        verify(!find("collectionNotice").visible, "with nothing said")
+    }
+
+    // Such as a proxy's reply while BookOrbit is down, which isn't about the books
+    function test_favouritesWaitWhenTheyCantLoad() {
+        serveNoFavorites()
+        openOffline()
+        favourite("Emma")
+        fakeServer.respondJson("GET", collections, 404, {})
+        reconnect()
+        tryVerify(() => changes("GET", "").length === 1, 5000, "they're asked for")
+        wait(300)
+        compare(changes("POST", "").length, 0, "nothing is sent")
+
+        serveNoFavorites()
+        reopen()
+
+        tryVerify(() => addedBooks(9).length === 1, 5000, "it's sent when the app next opens")
+    }
+
+    // The server fails, but may not next time
+    function test_anOfflineFavouriteTheServerFailsOnIsKept() {
+        serveNoFavorites()
+        openOffline()
+        fakeServer.respondJson("POST", collections + "/9/books", 500, {message: "Database is busy"})
+        favourite("Emma")
+        reconnect()
+        tryVerify(() => addedBooks(9).length === 1, 5000, "it's tried")
+        wait(300)
+        compare(addedBooks(9).length, 1, "once")
+
+        serveFavorites([])
+        fakeServer.respondJson("POST", collections + "/9/books", 201, favorites)
+        reopen()
+
+        tryVerify(() => addedBooks(9).length === 2, 5000, "and again when the app next opens")
+        verify(bookOrbit.favourites.hasAny([102]))
+    }
+
+    // A second tap while the first is on its way
+    function test_changingItsMindWhileSending() {
+        serveFavorites([{id: 4242, title: "Elsewhere"}])
+        openLibrary()
+        tryVerify(() => bookOrbit.favourites.hasAny([4242]), 5000)
+        const id = bookRow("Dune").book.id
+        fakeServer.respondJson("POST", collections + "/9/books", 201, withCount(favorites, 2))
+        fakeServer.respondJson("DELETE", collections + "/9/books", 200, withCount(favorites, 1))
+        fakeServer.hold("POST", collections + "/9/books")
+        favourite("Dune")
+        unfavourite("Dune")
+        compare(changes("DELETE", "/9/books").length, 0, "one at a time")
+
+        fakeServer.release("POST", collections + "/9/books")
+
+        tryVerify(() => changes("DELETE", "/9/books").length === 1, 5000, "the removal follows")
+        compare(changes("DELETE", "/9/books")[0].body, {bookIds: [id]})
+        verify(!hasHeart("Dune"))
+    }
+
+    // The heart on Book info works with no connection too
     function test_favouritesShowOffline() {
         favouriteDune()
         const id = bookRow("Dune").book.id
@@ -178,9 +365,13 @@ AppTestCase {
 
         expectHeart("Dune", true)
         holdBook("Dune")
-        expectNoText("Remove from Favorites")
+        expectText("Remove from Favorites")
         tapText("Book info")
-        verify(!find("favouriteButton", find("bookInfoPage")).visible)
+        waitForRendering(find("bookInfoPage"))
+        compare(infoHeart(), "sort_by_favorite_painted")
+
+        tap("favouriteButton", find("bookInfoPage"))
+        compare(infoHeart(), "sort_by_favorite")
     }
 
     // An edition being a favourite makes the row one. Removing it takes every edition.

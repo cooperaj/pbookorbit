@@ -30,6 +30,12 @@ BookOrbitClient::BookOrbitClient(Database *database, QObject *parent)
         m_library.clear();
         m_library.reload();
     });
+    const auto shareFavourites = [this](int collectionId, const QVariantList &bookIds) {
+        m_collections.setFavourites(collectionId, bookIds);
+        m_booksOf.setFavourites(collectionId, bookIds);
+    };
+    connect(&m_favourites, &Favourites::booksChanged, this, shareFavourites);
+    shareFavourites(m_favourites.collectionId(), m_favourites.bookIds());
     connect(&m_session, &Session::onlineChanged, this, [this]() {
         if (!m_session.online())
             return;

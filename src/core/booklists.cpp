@@ -156,7 +156,8 @@ void BooksOf::show(const QString &field, const QStringList &values, const QStrin
     if (field == "collection") {
         const int collectionId = values.value(0).toInt();
         // As saved by the last lookup, since a row only has them once looked up
-        m_collectionIds = m_database->collectionBookIds(collectionId);
+        m_collectionIds = collectionId == m_favouritesId ? m_favouriteIds
+                                                         : m_database->collectionBookIds(collectionId);
         const QString path = QString("/collections/%1/books").arg(collectionId);
         m_path = path + "/query";
         m_jumpPath = path + "/jump-buckets";
@@ -196,6 +197,12 @@ void BooksOf::showEditions()
     }
 
     showRows(rows);
+}
+
+void BooksOf::setFavourites(int collectionId, const QVariantList &bookIds)
+{
+    m_favouritesId = collectionId;
+    m_favouriteIds = bookIds;
 }
 
 void BooksOf::setLocalBooks(const QVariantList &books)

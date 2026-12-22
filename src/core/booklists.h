@@ -82,6 +82,9 @@ public:
                           bool descending, const QStringList &formats = {}, bool localOnly = false,
                           int libraryId = -1);
 
+    // The favourites' books, with changes the server doesn't have yet (see Favourites)
+    void setFavourites(int collectionId, const QVariantList &bookIds);
+
     // Lists the editions again, for an editions list
     void setLocalBooks(const QVariantList &books) override;
 
@@ -100,4 +103,6 @@ private:
     int m_libraryId = -1;
     // For a collection, its book ids as its lookup saved them, newest first
     QVariantList m_collectionIds;
+    int m_favouritesId = -1;
+    QVariantList m_favouriteIds;
 };

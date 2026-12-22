@@ -21,7 +21,7 @@ import "format.js" as Format
 // page, for the chosen edition and kind: Download, Open with, Delete, and Open book where
 // there's no Open with (audiobooks).
 //
-// Online, a heart above the fields says whether the book is a favourite, whichever of the
+// A heart above the fields says whether the book is a favourite, whichever of the
 // row's editions it is. Tapping it adds the edition shown, or removes them all.
 //
 // The system's page also has Add to Collection in its menu.
@@ -184,7 +184,6 @@ InfoPage {
             width: parent.width - x
 
             Item {
-                visible: bookOrbit.session.online
                 width: parent.width
                 height: Units.dp(55)
 

@@ -106,7 +106,7 @@ void CollectionList::addBook(const QVariantMap &collection, int bookId)
         [this](int status, const QString &message) { emit changeFailed("addBook", status, message); });
 }
 
-void CollectionList::bookAdded(const QVariantMap &collection, int bookId)
+void CollectionList::bookAdded(const QVariantMap &collection, int bookId, bool announced)
 {
     // For offline, as its next lookup would save them, newest first
     const int collectionId = collection.value("id").toInt();
@@ -118,14 +118,30 @@ void CollectionList::bookAdded(const QVariantMap &collection, int bookId)
         m_database->saveCollectionBooks(collectionId, saved);
     });
     emit booksSaved(collectionId, saved);
-    emit changeDone("addBook", collection);
+    if (announced)
+        emit changeDone("addBook", collection);
+}
+
+void CollectionList::setFavourites(int collectionId, const QVariantList &bookIds)
+{
+    m_favouritesId = collectionId;
+    m_favouriteIds = bookIds;
+    if (!m_session->online() && m_local)
+        showLocal();
 }
 
 void CollectionList::removeBooks(int collectionId, const QVariantList &bookIds)
 {
+    takeOut(collectionId, bookIds, []() {},
+            [this](int status, const QString &message) { emit changeFailed("removeBooks", status, message); });
+}
+
+void CollectionList::takeOut(int collectionId, const QVariantList &bookIds, std::function<void()> onDone,
+                             std::function<void(int status, const QString &message)> onFailed)
+{
     m_session->request("DELETE", QString("/collections/%1/books").arg(collectionId),
         QJsonDocument(QJsonObject{{"bookIds", QJsonArray::fromVariantList(bookIds)}}),
-        [this, collectionId, bookIds](const QByteArray &data) {
+        [this, collectionId, bookIds, onDone](const QByteArray &data) {
             QVariantList saved = m_database->collectionBookIds(collectionId);
             for (const QVariant &id : bookIds)
                 saved.removeAll(id.toInt());
@@ -136,21 +152,23 @@ void CollectionList::removeBooks(int collectionId, const QVariantList &bookIds)
             const QVariant left = collection.value("bookCount");
             if (collectionId != m_deletedWhenEmpty || !left.isValid() || left.toInt() > 0) {
                 emit changeDone("removeBooks", collection);
+                onDone();
                 return;
             }
 
             m_session->request("DELETE", QString("/collections/%1").arg(collectionId), QJsonDocument(),
-                [this, collectionId](const QByteArray &) {
+                [this, collectionId, onDone](const QByteArray &) {
                     m_database->deleteCollection(collectionId);
                     emit changeDone("remove", QVariantMap{{"id", collectionId}});
+                    onDone();
                 },
-                [this, collection](int status, const QString &message) {
+                [this, collection, onDone](int status, const QString &message) {
                     // The book still went
                     diagnostics::log(QString("empty collection: %1 (%2)").arg(message).arg(status));
                     emit changeDone("removeBooks", collection);
+                    onDone();
                 });
-        },
-        [this](int status, const QString &message) { emit changeFailed("removeBooks", status, message); });
+        }, onFailed);
 }
 
 void CollectionList::sendChange(const QString &change, int collectionId, const QByteArray &method,
@@ -281,7 +299,9 @@ void CollectionList::showLocal()
         QStringList authors;
         QStringList formats;
         QStringList bookKeys;
-        for (const QVariant &bookId : collection.bookIds) {
+        const QVariantList bookIds = collection.entry.value("id").toInt() == m_favouritesId
+                                         ? m_favouriteIds : collection.bookIds;
+        for (const QVariant &bookId : bookIds) {
             const auto found = local.constFind(bookId.toInt());
             if (found == local.constEnd())
                 continue;
@@ -302,7 +322,7 @@ void CollectionList::showLocal()
         row.insert("authors", authors);
         row.insert("formats", formats);
         // All of them, for the collection's order
-        row.insert("bookIds", collection.bookIds);
+        row.insert("bookIds", bookIds);
         row.insert("bookCount", int(bookKeys.size()));
         m_rows.append(row);
     }

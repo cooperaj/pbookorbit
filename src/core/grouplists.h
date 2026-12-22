@@ -3,6 +3,7 @@
 #include "core/grouplist.h"
 
 #include <QJsonDocument>
+#include <functional>
 
 // The user's collections: {id, name, bookCount, covers (the last two added books with
 // covers), authors (by surname), formats}. All but the name come from looking up a
@@ -33,8 +34,14 @@ public:
     // A collection to delete when its last book is removed, or -1. Losing it then ends in
     // changeDone("remove") rather than "removeBooks".
     void setDeletedWhenEmpty(int collectionId) { m_deletedWhenEmpty = collectionId; }
-    // Saves a book the server has added to a collection, then changeDone("addBook")
-    void bookAdded(const QVariantMap &collection, int bookId);
+    // Saves a book the server has added to a collection, then changeDone("addBook") if told to
+    void bookAdded(const QVariantMap &collection, int bookId, bool announced = true);
+    // removeBooks(), calling onFailed instead of changeFailed()
+    void takeOut(int collectionId, const QVariantList &bookIds, std::function<void()> onDone,
+                 std::function<void(int status, const QString &message)> onFailed);
+
+    // The favourites' books, with changes the server doesn't have yet, to show offline
+    void setFavourites(int collectionId, const QVariantList &bookIds);
 
     // Asks for the user's own collections to add a book to, by name, as choicesFound() with
     // hasBook set on those with any of these records, or choicesFailed(). A new call drops
@@ -71,6 +78,8 @@ private:
     // count and book ids
     void lookUpCollection(int collectionId, int page, int generation);
 
+    int m_favouritesId = -1;
+    QVariantList m_favouriteIds;
     // Bumped by findChoices(), so an earlier call's answer is dropped
     int m_choicesAsked = 0;
     int m_deletedWhenEmpty = -1;
