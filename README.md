@@ -58,17 +58,17 @@ one of the device's built-in apps rather than a port of something else.
 
 ## Installation
 
-So far it has been tested on an Era Color running firmware 6.10. Contributors' builds have
-also run on an InkPad 4 (B288, firmware 6.10) and an InkPad One (PB1030) with firmware 6.11.
+The app has been tested on an Era Color and an InkPad Color 3 running firmware 6.10.
+Contributors' builds have also run on an InkPad 4 (B288, firmware 6.10) and an InkPad
+One (PB1030) with firmware 6.11.
 It needs firmware 6.10 or newer, as older firmware doesn't have the Qt 6 libraries the app
 uses. Builds are for firmware 6.10, 6.11 on B288 devices, and 6.11 and 6.12 on RK3566
-devices. Your BookOrbit
-account will need permission to download books.
+devices. Your BookOrbit account will need permission to download books.
 
 1. Download the zip for your device from a release: `RK3566` for the InkPad One, Verta and
    Verta Color (the one for your firmware, 6.11 or 6.12), `B300` for the Era Color,
-   InkPad Color 2 and InkPad Color 3, `B288` for the others (6.10 or 6.11, as your firmware). Or build it
-   yourself (see below).
+   InkPad Color 2 and InkPad Color 3, `B288` for the others (6.10 or 6.11, as your firmware).
+   Or build it yourself (see below).
 2. Plug the PocketBook into your computer and unzip it into the device's `applications`
    folder. That gives `applications/pbookorbit.app` and `applications/pbookorbit/`.
 3. Eject it, go to Applications and open `pbookorbit`.
@@ -77,9 +77,30 @@ account will need permission to download books.
 5. Sign in with your server address (`books.example.com`, say), username and password.
    It uses https unless you type `http://` in front.
 
+### Reading progress
+
+On a supported device, open **Reading progress** from the menu and turn on
+**Sync this account**. Open an EPUB downloaded from BookOrbit. For a copy already
+on the device, select it on the progress page to verify that the files match.
+
+- Turn on **Sync reading time** to send sessions with confirmed forward progress.
+- Turn on **Start with EPUBs** and restart the device to start PBookOrbit when
+  you open an EPUB from the PocketBook library. This setting applies to all accounts.
+
+See [setup and troubleshooting](docs/READER_SYNC.md) for offline behaviour,
+position conflicts and how to restore the original EPUB association.
+
+![Reading progress in the emulator](docs/images/reading-progress.png)
+
+### Updates and removal
+
 To update, choose Check for updates in the menu. It looks for a newer release on GitHub,
 and can download and install it and restart the app. Or unzip a new release over the old
 one.
+
+Before uninstalling, let any pending sessions finish and turn off **Start with EPUBs**.
+Check that the original reader association is restored before removing
+`system/bin/pbo-epub.app`.
 
 To uninstall, delete `applications/pbookorbit.app`, the `applications/pbookorbit` folder,
 `pbookorbit-launcher.log` and `pbookorbit.log`, and the two icons in
@@ -108,8 +129,12 @@ make arm      # build for the device, into build/pbookorbit/<sdk>/arm/pbookorbit
 
 The kit lives in `kit/` as a submodule. See its README for picking an SDK (use
 `kit/pb.sh use B300-6.10` for the Era Color and other B300 devices), making the emulator
-match your device, and driving the app headless with `kit/pb.sh drive . <script>`. `make
-test` runs the tests in `tests/`. Set `PBOOKORBIT_DB=<file>` to point the app at a
+match your device, and driving the app headless with `kit/pb.sh drive . <script>`.
+
+`make test` runs the full suite. For a shorter run, use `make test SUITE=fast` or choose
+[a test suite](docs/TESTS.md).
+
+Set `PBOOKORBIT_DB=<file>` to point the app at a
 different database, which keeps tests away from your own sign-in; for `make run`, pass it
 through the kit as `PB_ENV="PBOOKORBIT_DB=<file>"`.
 
